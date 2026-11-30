@@ -25,46 +25,16 @@ the host sample rate, so the character is identical whichever backend is active.
 
 ## Controls
 
-|| Control | What it does |
+There is exactly **one** user-facing reverb slider on every platform (Android, desktop, Apple, JVM):
+
+| Control | What it does |
 |---------|--------------|
-| **Reverb Level** | DryWet — how much reverb is mixed in. 0% = off. Editable knob. |
-| **RVT** | Reverberation time — how long the tail rings. Editable knob. |
-| **Damp / Predelay / Width / Diffusion** | Not user controls in Edjing. Derived inside the native DSP from the sample rate and the two knobs; the legacy config fields are kept only for old settings files. |
+| **Reverb Level** | Edjing's DryWet — how much reverb is mixed in. 0% = off; 50% is the Edjing default. |
 
-### Presets
-
-Twelve ready-made voices (values are `RVT / damping / DryWet / predelay / width`). The damping,
-predelay and width columns are historical — the Edjing-compatible DSP derives those internally from
-RVT/DryWet, so only the RVT and DryWet columns affect the sound.
-
-|| Preset | room | damp | mix | predelay | width | Character |
-|--------|------|------|-----|----------|-------|-----------|
-| **Room** | 0.30 | 0.50 | 0.20 | 15 ms | 0.7 | Small, intimate space. |
-| **Hall** | 0.70 | 0.60 | 0.35 | 40 ms | 1.0 | Concert-hall bloom. |
-| **Plate** | 0.00 | 0.30 | 0.25 | 5 ms | 0.9 | Bright, dense vintage plate. |
-| **Stadium** | 0.90 | 0.70 | 0.45 | 60 ms | 1.0 | Huge, distant wash (~3 s tail). |
-| **Cathedral** | 0.95 | 0.80 | 0.55 | 90 ms | 1.0 | Vast, echoing sacred space. |
-| **Chamber** | 0.55 | 0.50 | 0.30 | 25 ms | 0.9 | Warm wooden room, between Room and Hall. |
-| **Spring** | 0.40 | 0.25 | 0.35 | 5 ms | 0.8 | Bright, "boingy" spring; gitar & rock. |
-| **Ambience** | 0.15 | 0.40 | 0.15 | 8 ms | 0.6 | Subtle early reflections; tidak terlalu basah. |
-| **Cave** | 0.85 | 0.85 | 0.50 | 50 ms | 1.0 | Gelap, dalam, tail panjang. |
-| **Arena** | 0.80 | 0.55 | 0.40 | 35 ms | 1.0 | Besar dan terkontrol; live / rock. |
-| **Vocal** | 0.45 | 0.60 | 0.28 | 20 ms | 0.7 | Mid-forward; vokal tetap di depan. |
-| **Loft** | 0.75 | 0.30 | 0.45 | 45 ms | 1.0 | Industrial, logam, lebar; elektronik. |
-
-Picking a preset fills the knobs; moving any knob away from a preset's values shows it as **Custom**.
-A **Reset** button in the reverb panel returns the effect to its defaults.
-
-### Advanced diffusion
-
-An expandable **Advanced** section exposes the tank's diffusion coefficients for sound design:
-
-- **Pre-filter** — input low-pass before the tank (tames harsh transients).
-- **Input diffusion 1 / 2** — the two input all-pass coefficients (smear vs. clarity of the attack).
-- **Decay diffusion** — the loop all-pass coefficient (density of the tail).
-
-These map straight onto Dattorro's `bandwidth`, `input diffusion 1/2` and `decay diffusion`
-parameters; the presets leave them at the paper's defaults.
+RVT (tail length) stays fixed at Edjing's default **0.5** inside the engine, matching the single-knob design.
+Damping, predelay, width and diffusion are **not** user controls in Edjing: the DSP derives them from
+the sample rate and RVT/DryWet. Legacy config fields are kept only so old settings files still load;
+they are ignored by the engine.
 
 ## Default Configuration — Edjing Mix v7.42.00 native parity
 
@@ -103,8 +73,8 @@ Native mapping (from Ghidra):
   parameters — every other coefficient is copied exactly from `libsoundsystem.so`.
 
 Older settings files still load: indices 14/16 are reused as RVT/DryWet; the other saved reverb
-values are ignored by the DSP. The two-knob UI ("Reverb Level" and "RVT") drives DryWet and RVT
-directly, matching Edjing's two user controls.
+values are ignored by the DSP. The single "Reverb Level" slider drives DryWet; RVT stays at the
+Edjing default 0.5 in the engine on every platform.
 
 ### End-of-stream tail
 
@@ -125,8 +95,8 @@ This reverb would not exist without the work below. Thank you.
   from. The MIT notice is reproduced below as required.
 - **YMusic** — the host application and its native DSP pipeline (`audio_fx.c`), into which the
   reverb is integrated. YMusic is GPL-3.0; see [`LICENSE`](LICENSE). YMusic's port adapts the
-  Dattorro tank to Android, desktop (Rust), Apple and Linux, and exposes per-parameter knobs
-  alongside presets so the sound can be tuned beyond the ready-made voices.
+  Dattorro tank to Android, desktop (Rust), Apple and Linux, driven by a single Reverb Level
+  control that matches edjing Mix's DryWet parameter.
 
 ### el-visio/dattorro-verb — MIT License
 
