@@ -20,8 +20,9 @@ behind many well-known hardware and plugin plates: dense, smooth, and musical ra
 | UI | `commonUi/.../EqualizerSheet.kt` (`ReverbSection`) | The reverb panel in the sound sheet. |
 | Persistence | `audio_effects` (Rust) / shared prefs (Kotlin) | The setting survives restarts. |
 
-The C and Rust tanks are kept in lock-step: the delay lengths are Dattorro's 48 kHz numbers scaled to
-the host sample rate, so the character is identical whichever backend is active.
+The tank is `mse/native/verb_edjing.c`, reconstructed from edjing Mix's `libsoundsystem.so` with Ghidra.
+Its delay lengths are the binary's 29761 Hz-normalised Dattorro values scaled to the host sample rate;
+the desktop app reaches the same C tank through `ym-mse`'s FFI.
 
 ## Controls
 
@@ -53,8 +54,8 @@ Defaults (and the legacy field names that carry them in `ReverbConfig`):
 | Active | `enabled` | false (off) |
 | Damping | derived from `crevdat_set_color(1.0)` at the sample rate | 0.2998 @ 48 kHz (was wrongly hard-coded to 0.95) |
 | Predelay | derived from raw RVT | ~1–21 samples (effectively no audible pre-delay) |
-| Input LPF | derived from 8 kHz corner at the sample rate | 0.6491 @ 48 kHz (one-pole equivalent of edjing's biquad) |
-| Input HPF | derived from 90 Hz corner at the sample rate | 0.9883 @ 48 kHz (one-pole equivalent of edjing's biquad) |
+| Input LPF | `cfolpf_set_cutOff(8000 Hz)`, stable-root coefficient | 0.381966 @ 48 kHz |
+| Input HPF | `cfohpf_set_cutOff(90 Hz)`, `exp(-2*pi*fc/rate)` | 0.988288 @ 48 kHz |
 | Width / diffusion | exact `crevdat_default_param` coefficients | wet 0.8 / dry 0.3; diffusion 0.75, 0.625, −0.7 |
 
 Native mapping (from Ghidra):
@@ -66,11 +67,10 @@ Native mapping (from Ghidra):
 - Internal plate defaults: wet 0.8, dry 0.3, input HPF 90 Hz, input LPF 8 kHz, color 1.0.
 - Damping is derived, never stored: `crevdat_set_color(1.0)` computes
   `f = cos(10600 * 2π / rate)` and `c = (2-f) - sqrt((f-2)² - 1)` → 0.2998 @ 48 kHz.
-  The old fixed 0.95 was an el-visio default and is gone.
-- The 8 kHz input LPF and 90 Hz input HPF map to one-pole coefficients
-  `1 - exp(-2π*8000/rate)` → 0.6491 and `exp(-2π*90/rate)` → 0.9883 at 48 kHz.
-  Edjing uses biquads for both, so these two filters are the only intentionally approximated
-  parameters — every other coefficient is copied exactly from `libsoundsystem.so`.
+  The old fixed 0.95 was a library default and is gone.
+- Both input filters are first-order, not biquads: `cfolpf_set_cutOff` uses the same stable-root
+  formula as the tank damping and `cfohpf_set_cutOff` uses `exp(-2π*90/rate)`; their exact
+  coefficients are computed at the runtime rate. No exp() approximation remains.
 
 Older settings files still load: indices 14/16 are reused as RVT/DryWet; the other saved reverb
 values are ignored by the DSP. The single "Reverb Level" slider drives DryWet; RVT stays at the
@@ -90,39 +90,9 @@ This reverb would not exist without the work below. Thank you.
   Journal of the Audio Engineering Society, 1997 (CCRMA, Stanford). The tank topology, the 48 kHz
   delay lengths and the diffusion structure are his.
   <https://ccrma.stanford.edu/~dattorro/EffectDesignPart1.pdf>
-- **Pauli Pölkki / [`el-visio/dattorro-verb`](https://github.com/el-visio/dattorro-verb)** — the
-  reference implementation (MIT License, © 2022 Pauli Pölkki) that the C and Rust tanks were adapted
-  from. The MIT notice is reproduced below as required.
+- **edjing Mix v7.42.00** — `libsoundsystem.so` was decompiled with Ghidra to recover the tank's
+  delay lengths, diffusion coefficients, first-order filter formulas and decay/damping mapping.
 - **YMusic** — the host application and its native DSP pipeline (`audio_fx.c`), into which the
   reverb is integrated. YMusic is GPL-3.0; see [`LICENSE`](LICENSE). YMusic's port adapts the
-  Dattorro tank to Android, desktop (Rust), Apple and Linux, driven by a single Reverb Level
+  Dattorro tank to Android, desktop (Rust FFI), Apple and Linux, driven by a single Reverb Level
   control that matches edjing Mix's DryWet parameter.
-
-### el-visio/dattorro-verb — MIT License
-
-```license
-MIT License
-
-Copyright (c) 2022 Pauli Pölkki
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-```
-
-Total lines: 289 (was 115, expanded with new sections)
-File size: ~15KB (was 6.5KB, expanded with new default configuration section)

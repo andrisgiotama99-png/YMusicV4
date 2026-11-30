@@ -19,8 +19,8 @@ pub const EQ_BANDS_HZ: [u32; 10] = [31, 62, 125, 250, 500, 1000, 2000, 4000, 800
 /// `room` is Edjing's RVT and `mix` is its DryWet. X/Y is derived (X = DryWet, Y = 1 - RVT);
 /// damping, predelay and diffusion are derived inside the native DSP and the old fields are ignored.
 ///
-/// Adapted from `el-visio/dattorro-verb` (MIT, Pauli Pölkki 2022); algorithm by Jon Dattorro,
-/// "Effect Design Part 1", CCRMA. See [`REVERB.md`](../../../REVERB.md) for controls and credits.
+/// The tank is the Ghidra-reconstructed `verb_edjing.c` from edjing's `libsoundsystem.so`;
+/// this struct only carries the parameter vector to it. See [`REVERB.md`](../../../REVERB.md).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Reverb {
     pub enabled: bool,
