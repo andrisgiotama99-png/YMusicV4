@@ -877,6 +877,5 @@
     <string name="sound_reverb_indiff2">Input diffusion 2</string>
     <string name="sound_reverb_decaydiff">Difusi peluruhan</string>
     <string name="sound_reverb_level">Reverb Level</string>
-    <string name="sound_reverb_rvt">RVT</string>
     <string name="sound_reverb_preset_off">Off</string>
 </resources>

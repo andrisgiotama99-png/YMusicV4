@@ -88,7 +88,6 @@ import io.ymusic.ui.resources.sound_preset_rock
 import io.ymusic.ui.resources.sound_preset_treble
 import io.ymusic.ui.resources.sound_preset_voice
 import io.ymusic.ui.resources.sound_reverb_level
-import io.ymusic.ui.resources.sound_reverb_rvt
 import io.ymusic.ui.resources.sound_reset
 import io.ymusic.ui.resources.sound_virtualizer_title
 import io.ymusic.ui.trimFloat
@@ -698,7 +697,7 @@ internal fun eqPresetLabel(eqBands: List<Float>): StringResource {
 private fun bandsMatch(a: List<Float>, b: List<Float>): Boolean =
     a.size == b.size && a.indices.all { abs(a[it] - b[it]) < 0.2f }
 
-/** Reverb: two knobs — Level drives Edjing's DryWet (0% = off); RVT drives the decay tail length. */
+/** Reverb: one "Reverb Level" knob that drives Edjing's DryWet amount — 0% = off, above 0% = on. RVT stays at the Edjing default 0.5 in the DSP. */
 @Composable
 private fun ReverbSection(
     reverb: ReverbConfig,
@@ -713,10 +712,9 @@ private fun ReverbSection(
         if (enabled) {
             // Off is represented by level 0 even if a stale config still carries a wet amount.
             val level = if (reverb.enabled) reverb.dryWet else 0f
-            val rvt = reverb.rvt
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(DesignSpacing.Space24, Alignment.CenterHorizontally),
+                horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 RotaryKnob(
@@ -726,14 +724,6 @@ private fun ReverbSection(
                     valueText = "${(level * 100).roundToInt()}%",
                     keyStep = 0.05f,
                     onChange = { onChange(reverb.copy(enabled = it > 0f, mix = it)) },
-                )
-                RotaryKnob(
-                    enabled = enabled,
-                    title = stringResource(Res.string.sound_reverb_rvt),
-                    fraction = rvt,
-                    valueText = "${(rvt * 100).roundToInt()}%",
-                    keyStep = 0.05f,
-                    onChange = { onChange(reverb.copy(room = it)) },
                 )
             }
         }
