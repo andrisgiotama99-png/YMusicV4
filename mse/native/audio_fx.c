@@ -73,7 +73,7 @@ struct AudioFx {
     float vis_hold[AFX_LEVELS];
     /* Dattorro plate reverb via el-visio/dattorro-verb, wet send only (mono send -> stereo taps). */
     int rv_active;
-    float rv_mix, rv_width;
+    float rv_rvt, rv_mix, rv_width;
     float rv_wet1, rv_wet2, rv_dry;
     float rv_wet1_cur, rv_wet2_cur, rv_dry_cur, rv_smooth;
     int rv_on;
@@ -381,31 +381,102 @@ void audio_fx_set_virtualizer(AudioFx *fx, float width)
     pthread_mutex_unlock(&fx->mu);
 }
 
+/* Edjing Mix v7.42.00 Dattorro mapping, recovered from libsoundsystem.so with Ghidra.
+ * Its only user controls are RVT (0..1) and DryWet (0..1); X/Y is a combined pad where
+ * X = DryWet and Y = 1 - RVT. Damping, predelay and diffusion are derived, not user knobs.
+ * All derived coefficients are computed at the runtime sample rate, exactly like edjing. */
+#define EDJ_WET_SCALE 0.41f       /* cdr_set_amount: DAT_001b8be8 = 0.41 */
+#define EDJ_DRY_SCALE 0.9f        /* cdr_compute_dry_wet_coeffs: DAT_001b8d68 = -0.9 */
+#define EDJ_WET1_GAIN 0.8f        /* crevdat_default_param +0x48 = 0.3f4ccccd */
+#define EDJ_WET2_GAIN 0.3f        /* crevdat_default_param +4 = 0x3e99999a */
+#define EDJ_RVT_LENGTH_SCALE 0.7f /* cdr_set_param +0xc = RVT * 0.7 (crevdat_set_length input) */
+#define EDJ_LPF_HZ 8000.f         /* new_core_dattorro_reverberation: 0x45fa0000 */
+#define EDJ_HPF_HZ 90.f           /* new_core_dattorro_reverberation: 0x42b40000 */
+#define EDJ_COLOR 1.f             /* new_core_dattorro_reverberation: crevdat_set_color(1.0) */
+#define EDJ_DIFFUSION_1 0.75f     /* crevdat_default_param: 0x3f400000 */
+#define EDJ_DIFFUSION_2 0.625f    /* crevdat_default_param: 0x3f200000 */
+#define EDJ_DECAY_DIFFUSION 0.70f /* crevdat_default_param: abs(-0.7), applied with a minus sign */
+#define EDJ_PREDELAY_SAMPLES_MAX 4800.f /* verb.c MAX_PREDELAY */
+
+static float edjing_rvt_decay(float rvt)
+{
+    /* cdr_set_param stores RVT * 0.7 at +0xc; cdr_compute_length feeds that scaled value to
+     * crevdat_set_length, which maps it piecewise with DAT_001b8c20/8d60/8b80. */
+    float r = clampf(rvt * EDJ_RVT_LENGTH_SCALE, 0.f, 1.f);
+    if (r < 0.5f)
+        return 0.1f + 0.8f * r;
+    return 0.66f * (r - 0.5f) + 0.5f;
+}
+
+static float edjing_rvt_predelay_samples(float rvt)
+{
+    /* cdr_compute_length passes raw RVT here: 0.1 at RVT >= 0.5, RVT * 0.2 below.
+     * crevdat_set_predelay then converts with 198/5000 and the 29761 Hz reference. */
+    float pre = rvt >= 0.5f ? 0.1f : rvt * 0.2f;
+    if (pre < 0.5f)
+        return pre * 198.f + 1.f;
+    return (pre - 0.5f) * 5000.f + 100.f;
+}
+
+static double edjing_color_coefficient(double rate)
+{
+    /* crevdat_set_color(1.0): cos((color*10000 + 600) * 2pi / rate), then the
+     * stable one-pole root. Stores the result at +0x44 (tank damping coefficient). */
+    double f = cos((EDJ_COLOR * 10000.0 + 600.0) * 6.283185307179586 / rate);
+    return (2.0 - f) - sqrt((f - 2.0) * (f - 2.0) - 1.0);
+}
+
+static double edjing_prefilter_coefficient(double rate)
+{
+    /* crevdat_set_input_lpf_cutOff(8000 Hz) is a biquad; the el-visio tank has a one-pole
+     * pre-filter, so use the matching -3 dB coefficient at the same corner frequency. */
+    return 1.0 - exp(-2.0 * 3.141592653589793 * EDJ_LPF_HZ / rate);
+}
+
+static double edjing_hpf_coefficient(double rate)
+{
+    /* crevdat_set_input_hpf_cutOff(90 Hz) — one-pole equivalent coefficient. */
+    return exp(-2.0 * 3.141592653589793 * EDJ_HPF_HZ / rate);
+}
+
 void audio_fx_set_reverb(AudioFx *fx, const float params[AFX_REVERB_PARAMS])
 {
     int was_on;
+    float rvt, dry_wet, wet, decay, pre_samples;
+    double rate;
     if (!fx || !params)
         return;
     pthread_mutex_lock(&fx->mu);
     was_on = fx->rv_on;
+    rate = fx->rate > 0 ? (double)fx->rate : 48000.0;
     fx->rv_active = params[0] > 0.5f;
-    fx->rv_mix = clampf(params[3], 0.f, 1.f);
-    fx->rv_width = clampf(params[5], 0.f, 1.f);
-    /* Map user params onto el-visio/dattorro-verb tank */
-    DattorroVerb_setPreDelay(fx->rv, clampf(params[4], 0.f, AFX_RV_PRE_MAX_MS) / 1000.0 * 48.0);
-    DattorroVerb_setPreFilter(fx->rv, clampf(params[6], 0.f, 1.f));
-    DattorroVerb_setInputDiffusion1(fx->rv, clampf(params[7], 0.f, 1.f));
-    DattorroVerb_setInputDiffusion2(fx->rv, clampf(params[8], 0.f, 1.f));
-    /* decay: room 0..1 -> decay 0.1..0.9 */
-    DattorroVerb_setDecay(fx->rv, 0.1 + clampf(params[1], 0.f, 1.f) * 0.8);
-    DattorroVerb_setDecayDiffusion(fx->rv, clampf(params[9], 0.f, 1.f));
-    /* damping: 0=dark(more damping), 1=bright(less damping) -> invert for dattorro-verb */
-    DattorroVerb_setDamping(fx->rv, 0.05 + (1.f - clampf(params[2], 0.f, 1.f)) * 0.94);
-    fx->rv_dry = 1.f - fx->rv_mix;
-    fx->rv_wet1 = fx->rv_mix * (fx->rv_width / 2.f + 0.5f);
-    fx->rv_wet2 = fx->rv_mix * ((1.f - fx->rv_width) / 2.f);
+    /* Legacy parameter slots [2], [4], [6..9] are kept for ABI compatibility but ignored:
+     * Edjing derives them from RVT/DryWet inside its native engine. */
+    rvt = clampf(params[1], 0.f, 1.f);
+    dry_wet = clampf(params[3], 0.f, 1.f);
+    fx->rv_rvt = rvt;
+    fx->rv_mix = dry_wet;
+    fx->rv_width = 1.f;
+
+    decay = edjing_rvt_decay(rvt);
+    pre_samples = edjing_rvt_predelay_samples(rvt);
+    DattorroVerb_setPreDelay(fx->rv, clampf(pre_samples / EDJ_PREDELAY_SAMPLES_MAX, 0.f, 1.f));
+    /* Exact crevdat_default_param diffusion coefficients; verb.c applies decay diffusion
+     * with a minus sign, which reproduces edjing's -0.7 all-pass coefficient. */
+    DattorroVerb_setPreFilter(fx->rv, edjing_prefilter_coefficient(rate));
+    DattorroVerb_setInputHpf(fx->rv, edjing_hpf_coefficient(rate));
+    DattorroVerb_setInputDiffusion1(fx->rv, EDJ_DIFFUSION_1);
+    DattorroVerb_setInputDiffusion2(fx->rv, EDJ_DIFFUSION_2);
+    DattorroVerb_setDecay(fx->rv, decay);
+    DattorroVerb_setDecayDiffusion(fx->rv, EDJ_DECAY_DIFFUSION);
+    DattorroVerb_setDamping(fx->rv, edjing_color_coefficient(rate));
+
+    wet = dry_wet * EDJ_WET_SCALE;
+    fx->rv_dry = 1.f - EDJ_DRY_SCALE * dry_wet;
+    fx->rv_wet1 = EDJ_WET1_GAIN * wet;
+    fx->rv_wet2 = EDJ_WET2_GAIN * wet;
     fx->rv_smooth = 1.f - expf(-1.f / (AFX_RV_SMOOTH_S * (float)(fx->rate > 0 ? fx->rate : 48000)));
-    fx->rv_on = fx->rv_active && fx->rv_mix > 0.001f;
+    fx->rv_on = fx->rv_active && dry_wet > 0.001f;
     /* Entering from off: start at the target balance so the dry path never dips while the tank fills. */
     if (!was_on && fx->rv_on) {
         fx->rv_wet1_cur = fx->rv_wet1;
@@ -438,8 +509,8 @@ int audio_fx_reverb_tail_frames(AudioFx *fx)
         pthread_mutex_unlock(&fx->mu);
         return 0;
     }
-    /* Generous RT60 cover: ~0.8 s for small rooms up to ~3.3 s for a stadium, capped at 4 s. */
-    secs = 0.8f + fx->rv_mix * 2.5f;
+    /* Generous RT60 cover for the Edjing RVT curve, capped at 4 s. */
+    secs = 0.5f + fx->rv_rvt * 2.5f;
     if (secs > 4.f)
         secs = 4.f;
     frames = (int)((float)fx->rate * secs);

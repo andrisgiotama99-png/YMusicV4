@@ -388,10 +388,10 @@ class AppGraph(
                         player.setReverb(
                             ReverbConfig(
                                 enabled = active > 0.5f,
-                                room = (eq.getOrNull(14) ?: 0.5f).coerceIn(0f, 1f),
-                                damp = (eq.getOrNull(15) ?: 0.5f).coerceIn(0f, 1f),
-                                mix = (eq.getOrNull(16) ?: 0.3f).coerceIn(0f, 1f),
-                                predelayMs = (eq.getOrNull(17) ?: 20f).coerceIn(0f, 200f),
+                                room = (eq.getOrNull(14) ?: 0.5f).coerceIn(0f, 1f), // RVT
+                                damp = (eq.getOrNull(15) ?: 0.7f).coerceIn(0f, 1f),
+                                mix = (eq.getOrNull(16) ?: 0.5f).coerceIn(0f, 1f), // DryWet / X
+                                predelayMs = 0f,
                                 width = (eq.getOrNull(18) ?: 1f).coerceIn(0f, 1f),
                                 preFilter = (eq.getOrNull(19) ?: 0.85f).coerceIn(0f, 1f),
                                 inputDiffusion1 = (eq.getOrNull(20) ?: 0.75f).coerceIn(0f, 1f),

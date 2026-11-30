@@ -30,6 +30,11 @@ typedef struct sDattorroVerb {
   // Pre-filter
   double      preFilter;      // LPF
 
+  // Input high-pass filter (Edjing's crevdat_set_input_hpf_cutOff, 90 Hz)
+  double      inputHpf;       // previous input sample
+  double      inputHpfOut;    // previous output sample
+  double      inputHpfAmount; // one-pole coefficient
+
   // input diffusors
   DelayBuffer inDiffusion[4]; // APF
 

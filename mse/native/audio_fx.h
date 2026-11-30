@@ -10,9 +10,10 @@ extern "C" {
 #define AFX_BANDS 10
 #define AFX_LEVELS 64
 /* Parameter vector for audio_fx_set_reverb, in order:
- * [0] active (0 = off), [1] room size 0..1 (decay), [2] damping 0..1 (high-frequency absorption),
- * [3] mix 0..1 (0 = dry, 1 = wet), [4] predelay ms 0..200 (wet send only), [5] width 0..1 (wet stereo spread),
- * [6] input pre-filter 0..1, [7] input diffusion 1 0..1, [8] input diffusion 2 0..1, [9] decay diffusion 0..1. */
+ * [0] active (0 = off), [1] RVT 0..1 (Edjing reverb time), [2] legacy damping (ignored),
+ * [3] DryWet 0..1 (Edjing wet amount; X = DryWet, Y = 1 - RVT), [4] legacy predelay ms (ignored),
+ * [5] legacy width (ignored), [6..9] legacy diffusion (ignored).
+ * Damping, predelay and diffusion are derived inside the DSP exactly like edjing Mix v7.42.00. */
 #define AFX_REVERB_PARAMS 10
 
 typedef struct AudioFx AudioFx;

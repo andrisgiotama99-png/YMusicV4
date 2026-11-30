@@ -775,9 +775,9 @@ private fun parseAvStream(line: String): AvStreamRow? {
 private fun reverbParams(rv: ReverbConfig): FloatArray =
     floatArrayOf(
         if (rv.enabled) 1f else 0f,
-        rv.room.coerceIn(0f, 1f),
+        rv.rvt.coerceIn(0f, 1f),
         rv.damp.coerceIn(0f, 1f),
-        rv.mix.coerceIn(0f, 1f),
+        rv.dryWet.coerceIn(0f, 1f),
         rv.predelayMs.coerceIn(0f, 200f),
         rv.width.coerceIn(0f, 1f),
         rv.preFilter.coerceIn(0f, 1f),

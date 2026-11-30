@@ -46,20 +46,30 @@ fun isPlaying(status: PlaybackStatus, queue: QueueState): Boolean =
 /** How the video fills its surface. Mirrors the legacy player's scale modes. */
 enum class ScaleMode { COVER, FILL, CONTAIN }
 
-/** Dattorro plate reverb, applied on the wet send only. [mix] crossfades dry→wet (0 = dry);
- *  [predelayMs] delays the wet send alone, so the dry path adds no latency. */
+/** Edjing Mix v7.42.00 Dattorro plate reverb, on the wet send only.
+ *
+ * Only two user controls exist in edjing's native engine: [rvt] (reverb time, exposed here as
+ * [room] for source compatibility) and [dryWet] (wet amount, exposed here as [mix]). Its XY pad
+ * sets both at once: X = DryWet and Y = 1 - RVT; [x] and [y] expose that derived pair.
+ * Damping, predelay, width and diffusion are derived inside the DSP from RVT/DryWet, so the
+ * legacy fields below are kept only for old settings files and are ignored by the engine. */
 data class ReverbConfig(
     val enabled: Boolean = false,
     val room: Float = 0.5f,
     val damp: Float = 0.7f,
-    val mix: Float = 0.7f,
+    val mix: Float = 0.5f,
     val predelayMs: Float = 0f,
     val width: Float = 1f,
     val preFilter: Float = 0.85f,
     val inputDiffusion1: Float = 0.75f,
     val inputDiffusion2: Float = 0.625f,
     val decayDiffusion: Float = 0.70f,
-)
+) {
+    val rvt: Float get() = room.coerceIn(0f, 1f)
+    val dryWet: Float get() = mix.coerceIn(0f, 1f)
+    val x: Float get() = dryWet
+    val y: Float get() = 1f - rvt
+}
 
 /**
  * The full settable playback state — a single object pushed to the engine via [MediaEngine.setConfig]

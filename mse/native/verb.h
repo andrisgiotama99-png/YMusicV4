@@ -9,6 +9,7 @@ void DattorroVerb_delete(struct sDattorroVerb* v);
 /* Set reverb parameters */
 void DattorroVerb_setPreDelay(struct sDattorroVerb* v, double value);
 void DattorroVerb_setPreFilter(struct sDattorroVerb* v, double value);
+void DattorroVerb_setInputHpf(struct sDattorroVerb* v, double value);
 void DattorroVerb_setInputDiffusion1(struct sDattorroVerb* v, double value);
 void DattorroVerb_setInputDiffusion2(struct sDattorroVerb* v, double value);
 void DattorroVerb_setDecayDiffusion(struct sDattorroVerb* v, double value);

@@ -15,7 +15,9 @@ pub use local::{AvStream, Cue, LocalAv, StreamKind};
 /// EQ bands' centre frequencies, Hz.
 pub const EQ_BANDS_HZ: [u32; 10] = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
 
-/// Dattorro plate reverb on the wet send only; mirrors the Kotlin `ReverbConfig`.
+/// Edjing Mix v7.42.00 Dattorro plate reverb on the wet send only; mirrors the Kotlin `ReverbConfig`.
+/// `room` is Edjing's RVT and `mix` is its DryWet. X/Y is derived (X = DryWet, Y = 1 - RVT);
+/// damping, predelay and diffusion are derived inside the native DSP and the old fields are ignored.
 ///
 /// Adapted from `el-visio/dattorro-verb` (MIT, Pauli Pölkki 2022); algorithm by Jon Dattorro,
 /// "Effect Design Part 1", CCRMA. See [`REVERB.md`](../../../REVERB.md) for controls and credits.
@@ -37,10 +39,10 @@ impl Default for Reverb {
     fn default() -> Self {
         Self {
             enabled: false,
-            room: 0.5,
-            damp: 0.5,
-            mix: 0.3,
-            predelay_ms: 20.0,
+            room: 0.5,       // RVT
+            damp: 0.7,       // ignored by the Edjing DSP mapping
+            mix: 0.5,        // DryWet / X
+            predelay_ms: 0.0, // derived from RVT in the DSP
             width: 1.0,
             pre_filter: 0.85,
             input_diffusion1: 0.75,
@@ -51,8 +53,8 @@ impl Default for Reverb {
 }
 
 impl Reverb {
-    /// The C parameter vector for `audio_fx_set_reverb`: active, room, damp, mix, predelay ms, width,
-    /// pre-filter, input diffusion 1/2, decay diffusion.
+    /// The C parameter vector for `audio_fx_set_reverb`: active, RVT, legacy damping (ignored),
+    /// DryWet/X, legacy predelay/width/diffusion (ignored). The Edjing Y value is derived as 1 - RVT.
     pub(crate) fn params(&self) -> [f32; 10] {
         [
             if self.enabled { 1.0 } else { 0.0 },

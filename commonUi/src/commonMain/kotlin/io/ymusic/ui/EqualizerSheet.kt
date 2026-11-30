@@ -697,7 +697,7 @@ internal fun eqPresetLabel(eqBands: List<Float>): StringResource {
 private fun bandsMatch(a: List<Float>, b: List<Float>): Boolean =
     a.size == b.size && a.indices.all { abs(a[it] - b[it]) < 0.2f }
 
-/** Reverb: one "Reverb Level" knob that drives the wet mix — 0% = off, above 0% = on. */
+/** Reverb: two knobs — Level drives Edjing's DryWet (0% = off); RVT drives the decay tail length. */
 @Composable
 private fun ReverbSection(
     reverb: ReverbConfig,
@@ -710,11 +710,12 @@ private fun ReverbSection(
         verticalArrangement = Arrangement.spacedBy(DesignSpacing.Space8),
     ) {
         if (enabled) {
-            // Off is represented by level 0 even if a stale config still carries a mix value.
-            val level = if (reverb.enabled) reverb.mix.coerceIn(0f, 1f) else 0f
+            // Off is represented by level 0 even if a stale config still carries a wet amount.
+            val level = if (reverb.enabled) reverb.dryWet else 0f
+            val rvt = reverb.rvt
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center,
+                horizontalArrangement = Arrangement.spacedBy(DesignSpacing.Space24, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 RotaryKnob(
@@ -724,6 +725,14 @@ private fun ReverbSection(
                     valueText = "${(level * 100).roundToInt()}%",
                     keyStep = 0.05f,
                     onChange = { onChange(reverb.copy(enabled = it > 0f, mix = it)) },
+                )
+                RotaryKnob(
+                    enabled = enabled,
+                    title = stringResource(Res.string.sound_reverb_rvt),
+                    fraction = rvt,
+                    valueText = "${(rvt * 100).roundToInt()}%",
+                    keyStep = 0.05f,
+                    onChange = { onChange(reverb.copy(room = it)) },
                 )
             }
         }

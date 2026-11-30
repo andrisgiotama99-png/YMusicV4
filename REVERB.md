@@ -27,15 +27,15 @@ the host sample rate, so the character is identical whichever backend is active.
 
 || Control | What it does |
 |---------|--------------|
-| **Room / Decay** | Feedback around the tank — small room to a long, blooming tail. Knob is editable. |
-| **Damp** | High-frequency damping inside the loop. High = dark/soft, low = bright. Knob is editable. |
-| **Mix** | Dry/wet balance. Dry stays bit-exact when the effect is off. Knob is editable. |
-| **Predelay** | 0–200 ms of silence before the reverb starts; pushes the source "forward". Knob is editable. |
-| **Width** | Stereo spread of the wet taps, mono to full width. Knob is editable. |
+| **Reverb Level** | DryWet — how much reverb is mixed in. 0% = off. Editable knob. |
+| **RVT** | Reverberation time — how long the tail rings. Editable knob. |
+| **Damp / Predelay / Width / Diffusion** | Not user controls in Edjing. Derived inside the native DSP from the sample rate and the two knobs; the legacy config fields are kept only for old settings files. |
 
 ### Presets
 
-Twelve ready-made voices (values are `room / damp / mix / predelay / width`):
+Twelve ready-made voices (values are `RVT / damping / DryWet / predelay / width`). The damping,
+predelay and width columns are historical — the Edjing-compatible DSP derives those internally from
+RVT/DryWet, so only the RVT and DryWet columns affect the sound.
 
 || Preset | room | damp | mix | predelay | width | Character |
 |--------|------|------|-----|----------|-------|-----------|
@@ -66,17 +66,45 @@ An expandable **Advanced** section exposes the tank's diffusion coefficients for
 These map straight onto Dattorro's `bandwidth`, `input diffusion 1/2` and `decay diffusion`
 parameters; the presets leave them at the paper's defaults.
 
-## Default Configuration (Edjing Mix compatible)
+## Default Configuration — Edjing Mix v7.42.00 native parity
 
-The default reverb configuration has been updated to match Edjing Mix v7.42.00:
+The DSP now follows the parameter model decompiled from edjing Mix's `libsoundsystem.so` with Ghidra.
+Edjing exposes only **RVT** and **DryWet** as user controls; its X/Y pad is the combined form
+`X = DryWet`, `Y = 1 - RVT`. Damping, predelay, width and diffusion are derived internally, not
+independent knobs.
 
-- **Room/Decay**: 0.5
-- **Damp**: 0.7 (darker/softer tone)
-- **Mix**: 0.7 (more wet signal)
-- **Predelay**: 0 ms (no pre-delay)
-- **Width**: 1.0 (full stereo spread)
+Defaults (and the legacy field names that carry them in `ReverbConfig`):
 
-This configuration produces a reverb character similar to Edjing Mix's default Dattorro plate reverb implementation.
+| Edjing control | YMusic field | Default |
+|----------------|--------------|---------|
+| RVT (reverb time) | `room` / `rvt` | 0.5 |
+| DryWet / X (wet amount) | `mix` / `dryWet` | 0.5 |
+| Y | derived `1 - rvt` | 0.5 |
+| Active | `enabled` | false (off) |
+| Damping | derived from `crevdat_set_color(1.0)` at the sample rate | 0.2998 @ 48 kHz (was wrongly hard-coded to 0.95) |
+| Predelay | derived from raw RVT | ~1–21 samples (effectively no audible pre-delay) |
+| Input LPF | derived from 8 kHz corner at the sample rate | 0.6491 @ 48 kHz (one-pole equivalent of edjing's biquad) |
+| Input HPF | derived from 90 Hz corner at the sample rate | 0.9883 @ 48 kHz (one-pole equivalent of edjing's biquad) |
+| Width / diffusion | exact `crevdat_default_param` coefficients | wet 0.8 / dry 0.3; diffusion 0.75, 0.625, −0.7 |
+
+Native mapping (from Ghidra):
+- `cdr_set_param(RVT)`: clamps 0..1 and stores `RVT * 0.7`; `crevdat_set_length` maps it piecewise
+  (`0.1 + 0.8*r` below 0.5, `0.66*(r-0.5) + 0.5` above) to tank decay.
+- `cdr_set_amount(DryWet)`: clamps 0..1 and scales by `0.41`; `cdr_compute_dry_wet_coeffs` uses
+  `1 - 0.9*DryWet` for the dry coefficient.
+- `cdr_set_X_and_Y(X, Y)`: overwrites amount with X and RVT with `1 - Y` — X/Y is authoritative.
+- Internal plate defaults: wet 0.8, dry 0.3, input HPF 90 Hz, input LPF 8 kHz, color 1.0.
+- Damping is derived, never stored: `crevdat_set_color(1.0)` computes
+  `f = cos(10600 * 2π / rate)` and `c = (2-f) - sqrt((f-2)² - 1)` → 0.2998 @ 48 kHz.
+  The old fixed 0.95 was an el-visio default and is gone.
+- The 8 kHz input LPF and 90 Hz input HPF map to one-pole coefficients
+  `1 - exp(-2π*8000/rate)` → 0.6491 and `exp(-2π*90/rate)` → 0.9883 at 48 kHz.
+  Edjing uses biquads for both, so these two filters are the only intentionally approximated
+  parameters — every other coefficient is copied exactly from `libsoundsystem.so`.
+
+Older settings files still load: indices 14/16 are reused as RVT/DryWet; the other saved reverb
+values are ignored by the DSP. The two-knob UI ("Reverb Level" and "RVT") drives DryWet and RVT
+directly, matching Edjing's two user controls.
 
 ### End-of-stream tail
 

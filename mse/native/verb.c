@@ -129,7 +129,16 @@ double AllPassFilter_process(DelayBuffer* db, uint16_t t, double gain, double in
   return delayed + in * gain;
 }
 
-/* Apply Low pass filter */
+/* Apply one-pole high pass */
+double HighPassFilter_process(double* prevIn, double* prevOut, double amount, double in)
+{
+  double out = amount * (*prevOut + in - *prevIn);
+  *prevIn = in;
+  *prevOut = out;
+  return out;
+}
+
+/* Apply Low pass */
 double LowPassFilter_process(double* out, double freq, double in)
 {
   *out += (in - *out) * freq;
@@ -146,6 +155,12 @@ void DattorroVerb_setPreDelay(DattorroVerb* v, double value)
 void DattorroVerb_setPreFilter(struct sDattorroVerb* v, double value)
 {
   v->preFilterAmount = value;
+}
+
+/* Set input high-pass amount (one-pole coefficient) */
+void DattorroVerb_setInputHpf(struct sDattorroVerb* v, double value)
+{
+  v->inputHpfAmount = value;
 }
 
 /* Set input diffusion 1 amount */
@@ -225,6 +240,7 @@ void initialize(DattorroVerb* v)
   // Default settings
   DattorroVerb_setPreDelay(v, 0.1);
   DattorroVerb_setPreFilter(v, 0.85);
+  DattorroVerb_setInputHpf(v, 0.0); // overwritten by audio_fx_set_reverb (90 Hz at runtime)
   DattorroVerb_setInputDiffusion1(v, 0.75);
   DattorroVerb_setInputDiffusion2(v, 0.625);
   DattorroVerb_setDecay(v, 0.75);
@@ -286,7 +302,8 @@ void DattorroVerb_process(DattorroVerb* v, double in)
   // Pre-delay
   x = DelayBuffer_process(&v->preDelay, v->t, in);
 
-  // Pre-filter
+  // Input high-pass (Edjing 90 Hz), then low-pass pre-filter (Edjing 8 kHz)
+  x = HighPassFilter_process(&v->inputHpf, &v->inputHpfOut, v->inputHpfAmount, x);
   x = LowPassFilter_process(&v->preFilter, v->preFilterAmount, x);
 
   // Input diffusion
