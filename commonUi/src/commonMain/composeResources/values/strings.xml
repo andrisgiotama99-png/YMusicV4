@@ -888,4 +888,5 @@
     <string name="sound_reverb_preset_small_arena">Small Arena</string>
     <string name="sound_reverb_preset_medium_arena">Medium Arena</string>
     <string name="sound_reverb_preset_large_arena">Large Arena</string>
+    <string name="sound_reverb_preset_custom">Custom</string>
 </resources>
