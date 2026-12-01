@@ -714,17 +714,17 @@ private fun bandsMatch(a: List<Float>, b: List<Float>): Boolean =
  * single slider. Picking a room/hall/arena preset enables reverb and loads its values;
  * "Off" disables it; "CUSTOM" keeps the current knob values. */
 private val REVERB_PRESETS = listOf(
-    ReverbPreset.OFF to sound_reverb_preset_off,
-    ReverbPreset.SMALL_ROOM to sound_reverb_preset_small_room,
-    ReverbPreset.MEDIUM_ROOM to sound_reverb_preset_medium_room,
-    ReverbPreset.LARGE_ROOM to sound_reverb_preset_large_room,
-    ReverbPreset.SMALL_HALL to sound_reverb_preset_small_hall,
-    ReverbPreset.MEDIUM_HALL to sound_reverb_preset_medium_hall,
-    ReverbPreset.LARGE_HALL to sound_reverb_preset_large_hall,
-    ReverbPreset.SMALL_ARENA to sound_reverb_preset_small_arena,
-    ReverbPreset.MEDIUM_ARENA to sound_reverb_preset_medium_arena,
-    ReverbPreset.LARGE_ARENA to sound_reverb_preset_large_arena,
-    ReverbPreset.CUSTOM to sound_reverb_preset_custom,
+    ReverbPreset.OFF to Res.string.sound_reverb_preset_off,
+    ReverbPreset.SMALL_ROOM to Res.string.sound_reverb_preset_small_room,
+    ReverbPreset.MEDIUM_ROOM to Res.string.sound_reverb_preset_medium_room,
+    ReverbPreset.LARGE_ROOM to Res.string.sound_reverb_preset_large_room,
+    ReverbPreset.SMALL_HALL to Res.string.sound_reverb_preset_small_hall,
+    ReverbPreset.MEDIUM_HALL to Res.string.sound_reverb_preset_medium_hall,
+    ReverbPreset.LARGE_HALL to Res.string.sound_reverb_preset_large_hall,
+    ReverbPreset.SMALL_ARENA to Res.string.sound_reverb_preset_small_arena,
+    ReverbPreset.MEDIUM_ARENA to Res.string.sound_reverb_preset_medium_arena,
+    ReverbPreset.LARGE_ARENA to Res.string.sound_reverb_preset_large_arena,
+    ReverbPreset.CUSTOM to Res.string.sound_reverb_preset_custom,
 )
 
 @Composable
@@ -806,7 +806,7 @@ private fun ReverbSection(
 
 /** One normalized reverb knob (0..1 = 0..100%). */
 @Composable
-private fun rvKnob(string: Int, fraction: Float, onChange: (Float) -> Unit) {
+private fun rvKnob(string: StringResource, fraction: Float, onChange: (Float) -> Unit) {
     RotaryKnob(
         enabled = true,
         title = stringResource(string),
