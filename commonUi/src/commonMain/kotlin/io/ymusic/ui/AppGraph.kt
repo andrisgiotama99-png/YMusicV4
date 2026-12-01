@@ -387,7 +387,7 @@ class AppGraph(
                     eq.getOrNull(12)?.let { player.setPreamp(it) }
                     eq.getOrNull(13)?.let { active ->
                         val preset = ReverbPreset.values().getOrNull(
-                            eq.getOrNull(14)?.toIntOrNull() ?: ReverbPreset.CUSTOM.ordinal
+                            eq.getOrNull(14)?.toInt() ?: ReverbPreset.CUSTOM.ordinal
                         ) ?: ReverbPreset.CUSTOM
                         player.setReverb(
                             ReverbConfig(
