@@ -5,7 +5,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "verb_edjing.h"
+#include "verb.h"
+#include "verb_structs.h"
 
 /* WSOLA window frames: 20 ms up to 192 kHz. */
 #define AFX_WS_MAX 4096
@@ -76,7 +77,7 @@ struct AudioFx {
     float rv_wet1, rv_wet2, rv_dry;
     float rv_wet1_cur, rv_wet2_cur, rv_dry_cur, rv_smooth;
     int rv_on;
-    EdjVerb *rv;
+    DattorroVerb *rv;
 };
 
 static const float k_hz[AFX_BANDS] = {
@@ -256,9 +257,9 @@ AudioFx *audio_fx_create(void)
     fx->speed = 1.f;
     fx->pitch = 1.f;
     fx->lim_gain = 1.f;
-    fx->rv = EdjVerb_create(fx->rate);
+    fx->rv = DattorroVerb_create();
     if (pthread_mutex_init(&fx->mu, NULL) != 0) {
-        EdjVerb_delete(fx->rv);
+        DattorroVerb_delete(fx->rv);
         free(fx);
         return NULL;
     }
@@ -291,7 +292,7 @@ void audio_fx_destroy(AudioFx *fx)
     fx->mid = NULL;
     free(fx->xf);
     fx->xf = NULL;
-    EdjVerb_delete(fx->rv);
+    DattorroVerb_delete(fx->rv);
     pthread_mutex_unlock(&fx->mu);
     pthread_mutex_destroy(&fx->mu);
     free(fx);
@@ -312,8 +313,8 @@ void audio_fx_reset(AudioFx *fx)
     memset(fx->vis_hold, 0, sizeof(fx->vis_hold));
     fx->vis_w = 0;
     fx->vis_n = 0;
-    EdjVerb_delete(fx->rv);
-    fx->rv = EdjVerb_create(fx->rate);
+    DattorroVerb_delete(fx->rv);
+    fx->rv = DattorroVerb_create();
     pthread_mutex_unlock(&fx->mu);
 }
 
@@ -328,7 +329,6 @@ void audio_fx_set_rate(AudioFx *fx, int rate)
         return;
     }
     fx->rate = rate;
-    EdjVerb_setRate(fx->rv, rate);
     rebuild(fx);
     for (i = 0; i < AFX_BANDS; i++)
         bq_clear(&fx->peak[i]);
@@ -379,98 +379,48 @@ void audio_fx_set_virtualizer(AudioFx *fx, float width)
     pthread_mutex_unlock(&fx->mu);
 }
 
-/* Edjing Mix v7.42.00 Dattorro mapping, recovered from libsoundsystem.so with Ghidra.
- * Its only user controls are RVT (0..1) and DryWet (0..1); X/Y is a combined pad where
- * X = DryWet and Y = 1 - RVT. Damping, predelay and diffusion are derived, not user knobs.
- * All derived coefficients are computed at the runtime sample rate, exactly like edjing. */
-#define EDJ_WET_SCALE 0.41f       /* cdr_set_amount: DAT_001b8be8 = 0.41 */
-#define EDJ_DRY_SCALE 0.9f        /* cdr_compute_dry_wet_coeffs: DAT_001b8d68 = -0.9 */
-#define EDJ_WET1_GAIN 0.8f        /* crevdat_default_param +0x48 = 0.3f4ccccd */
-#define EDJ_WET2_GAIN 0.3f        /* crevdat_default_param +4 = 0x3e99999a */
-#define EDJ_RVT_LENGTH_SCALE 0.7f /* cdr_set_param +0xc = RVT * 0.7 (crevdat_set_length input) */
-#define EDJ_LPF_HZ 8000.f         /* new_core_dattorro_reverberation: 0x45fa0000 */
-#define EDJ_HPF_HZ 90.f           /* new_core_dattorro_reverberation: 0x42b40000 */
-#define EDJ_COLOR 1.f             /* new_core_dattorro_reverberation: crevdat_set_color(1.0) */
-#define EDJ_DIFFUSION_1 0.75f     /* crevdat_default_param: 0x3f400000 */
-#define EDJ_DIFFUSION_2 0.625f    /* crevdat_default_param: 0x3f200000 */
-#define EDJ_DECAY_DIFFUSION 0.70f /* crevdat_default_param: abs(-0.7), applied with a minus sign */
-#define EDJ_PREDELAY_SAMPLES_MAX 4800.f /* EdjVerb pre-delay buffer */
+/* el-visio Dattorro verb (https://github.com/el-visio/dattorro-verb).
+ * All ten slots are normalized 0..1 controls fed straight to the tank:
+ * [0] active, [1] preDelay, [2] preFilter, [3] inputDiffusion1, [4] inputDiffusion2,
+ * [5] decayDiffusion, [6] decay (reverb time), [7] damping, [8] mix (wet amount),
+ * [9] reserved. The tank runs at its internal magic delay lengths; no rate scaling. */
 
-static float edjing_rvt_decay(float rvt)
-{
-    /* cdr_set_param stores RVT * 0.7 at +0xc; cdr_compute_length feeds that scaled value to
-     * crevdat_set_length, which maps it piecewise with DAT_001b8c20/8d60/8b80. */
-    float r = clampf(rvt * EDJ_RVT_LENGTH_SCALE, 0.f, 1.f);
-    if (r < 0.5f)
-        return 0.1f + 0.8f * r;
-    return 0.66f * (r - 0.5f) + 0.5f;
-}
-
-static float edjing_rvt_predelay_samples(float rvt)
-{
-    /* cdr_compute_length passes raw RVT here: 0.1 at RVT >= 0.5, RVT * 0.2 below.
-     * crevdat_set_predelay then converts with 198/5000 and the 29761 Hz reference. */
-    float pre = rvt >= 0.5f ? 0.1f : rvt * 0.2f;
-    if (pre < 0.5f)
-        return pre * 198.f + 1.f;
-    return (pre - 0.5f) * 5000.f + 100.f;
-}
-
-static double edjing_color_coefficient(double rate)
-{
-    /* crevdat_set_color(1.0): cos((color*10000 + 600) * 2pi / rate), then the
-     * stable one-pole root. Stores the result at +0x44 (tank damping coefficient). */
-    double f = cos((EDJ_COLOR * 10000.0 + 600.0) * 6.283185307179586 / rate);
-    return (2.0 - f) - sqrt((f - 2.0) * (f - 2.0) - 1.0);
-}
-
-static double edjing_prefilter_coefficient(double rate)
-{
-    /* cfolpf_set_cutOff: exact stable-root coefficient, not an exp() approximation. */
-    return EdjVerb_onePoleLowPassCoeff(EDJ_LPF_HZ, (int)rate);
-}
-
-static double edjing_hpf_coefficient(double rate)
-{
-    /* cfohpf_set_cutOff: exp(-2*pi*90/rate) with DAT_001b8a80 = -2*pi. */
-    return EdjVerb_highPassCoeff(EDJ_HPF_HZ, (int)rate);
-}
-
-void audio_fx_set_reverb(AudioFx *fx, const float params[AFX_REVERB_PARAMS])
+void audio_fx_set_reverb(AudioFx *fx, const float params[10])
 {
     int was_on;
-    float rvt, dry_wet, wet, decay, pre_samples;
-    double rate;
+    float pre_delay, pre_filter, in_diff1, in_diff2, dec_diff, decay, damping, mix;
     if (!fx || !params)
         return;
     pthread_mutex_lock(&fx->mu);
     was_on = fx->rv_on;
-    rate = fx->rate > 0 ? (double)fx->rate : 48000.0;
     fx->rv_active = params[0] > 0.5f;
-    /* Legacy parameter slots [2], [4], [6..9] are kept for ABI compatibility but ignored:
-     * Edjing derives them from RVT/DryWet inside its native engine. */
-    rvt = clampf(params[1], 0.f, 1.f);
-    dry_wet = clampf(params[3], 0.f, 1.f);
-    fx->rv_rvt = rvt;
-    fx->rv_mix = dry_wet;
+
+    pre_delay   = clampf(params[1], 0.f, 1.f);
+    pre_filter  = clampf(params[2], 0.f, 1.f);
+    in_diff1    = clampf(params[3], 0.f, 1.f);
+    in_diff2    = clampf(params[4], 0.f, 1.f);
+    dec_diff    = clampf(params[5], 0.f, 1.f);
+    decay       = clampf(params[6], 0.f, 1.f);
+    damping     = clampf(params[7], 0.f, 1.f);
+    mix         = clampf(params[8], 0.f, 1.f);
+
+    fx->rv_rvt  = decay;
+    fx->rv_mix  = mix;
     fx->rv_width = 1.f;
 
-    decay = edjing_rvt_decay(rvt);
-    pre_samples = edjing_rvt_predelay_samples(rvt);
-    EdjVerb_setPreDelaySamples(fx->rv, (int)clampf(pre_samples, 0.f, EDJ_PREDELAY_SAMPLES_MAX));
-    /* edjing Dattorro diffusion: input 0.75/0.625, decay diffusion 1 -0.7, decay diffusion 2 0.5. */
-    EdjVerb_setPreFilterCoeff(fx->rv, edjing_prefilter_coefficient(rate));
-    EdjVerb_setInputHpfCoeff(fx->rv, edjing_hpf_coefficient(rate));
-    EdjVerb_setInputDiffusion(fx->rv, EDJ_DIFFUSION_1, EDJ_DIFFUSION_2);
-    EdjVerb_setDecay(fx->rv, decay);
-    EdjVerb_setDamping(fx->rv, edjing_color_coefficient(rate));
+    DattorroVerb_setPreDelay(fx->rv, pre_delay);
+    DattorroVerb_setPreFilter(fx->rv, pre_filter);
+    DattorroVerb_setInputDiffusion1(fx->rv, in_diff1);
+    DattorroVerb_setInputDiffusion2(fx->rv, in_diff2);
+    DattorroVerb_setDecayDiffusion(fx->rv, dec_diff);
+    DattorroVerb_setDecay(fx->rv, decay);
+    DattorroVerb_setDamping(fx->rv, damping);
 
-    wet = dry_wet * EDJ_WET_SCALE;
-    fx->rv_dry = 1.f - EDJ_DRY_SCALE * dry_wet;
-    fx->rv_wet1 = EDJ_WET1_GAIN * wet;
-    fx->rv_wet2 = EDJ_WET2_GAIN * wet;
+    fx->rv_dry  = 1.f - mix;
+    fx->rv_wet1 = mix;
+    fx->rv_wet2 = mix;
     fx->rv_smooth = 1.f - expf(-1.f / (AFX_RV_SMOOTH_S * (float)(fx->rate > 0 ? fx->rate : 48000)));
-    fx->rv_on = fx->rv_active && dry_wet > 0.001f;
+    fx->rv_on = fx->rv_active && mix > 0.001f;
     /* Entering from off: start at the target balance so the dry path never dips while the tank fills. */
     if (!was_on && fx->rv_on) {
         fx->rv_wet1_cur = fx->rv_wet1;
@@ -677,9 +627,9 @@ void audio_fx_color(AudioFx *fx, int16_t *s16, int frames, int ch)
             if (fx->rv_on) {
                 float wl, wr, mono;
                 mono = nch > 1 ? 0.5f * (l + r) : l;
-                EdjVerb_process(fx->rv, (double)mono);
-                wl = (float)EdjVerb_getLeft(fx->rv);
-                wr = (float)EdjVerb_getRight(fx->rv);
+                DattorroVerb_process(fx->rv, (double)mono);
+                wl = (float)DattorroVerb_getLeft(fx->rv);
+                wr = (float)DattorroVerb_getRight(fx->rv);
                 fx->rv_wet1_cur += (fx->rv_wet1 - fx->rv_wet1_cur) * fx->rv_smooth;
                 fx->rv_wet2_cur += (fx->rv_wet2 - fx->rv_wet2_cur) * fx->rv_smooth;
                 fx->rv_dry_cur += (fx->rv_dry - fx->rv_dry_cur) * fx->rv_smooth;

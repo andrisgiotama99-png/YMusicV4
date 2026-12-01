@@ -1,98 +1,107 @@
-# Reverb — Dattorro plate
+# Reverb — el-visio Dattorro
 
-A lush stereo plate reverb built into YMusic's audio path, on every platform (Android, Android TV,
-macOS, Windows, Linux, iOS). It runs in the same native DSP stage as the equalizer, bass and
-virtualizer, so it works for both the YouTube (`:mse`) stream and local files, with no WebView and no
-extra audio session.
+Stereo reverb based on Jon Dattorro's plate reverberator algorithm, integrated into YMusic's audio
+path on every platform (Android, Android TV, macOS, Windows, Linux, iOS). It runs in the same native
+DSP stage as the equalizer, bass, and virtualizer, so it works for both the YouTube (`:mse`) stream
+and local files, with no WebView and no extra audio session.
 
-The algorithm is Jon Dattorro's classic plate reverberator — a mono send into a tank of four
-all-pass diffusers and two delay loops, tapped for a wide stereo image. It is the same topology
-behind many well-known hardware and plugin plates: dense, smooth, and musical rather than metallic.
+The C implementation is [el-visio/dattorro-verb](https://github.com/el-visio/dattorro-verb), a port
+of Dattorro's tank faithful to the original paper (*Effect Design Part 1: Reverberator and Other
+Filters*, JAES 1997). Mono input feeds four all-pass diffusers and two delay loops, tapped for a wide
+stereo image.
 
-## Where it lives
+## File layout
 
-|| Layer | File | Role |
+| Layer | File | Role |
 |-------|------|------|
-| C DSP (Android / JVM / Apple) | `mse/native/audio_fx.c` | The Dattorro tank on the PCM fill path; `audio_fx_set_reverb` applies the config. |
+| C DSP (Android / JVM / Apple) | `mse/native/audio_fx.c` | Dattorro tank on the PCM fill path; `audio_fx_set_reverb` applies the config. |
 | C DSP (local files, JVM) | `mse/native/file_av.c` | Same tank via `file_av_set_reverb`. |
-| Rust mirror (desktop app) | `desktopRust/crates/ym-mse/src/lib.rs` (`Reverb`) | Bit-matching tank for the native Rust desktop player. |
+| Dattorro tank (el-visio) | `mse/native/verb.c`, `verb.h`, `verb_structs.h` | el-visio dattorro-verb sources (replaced `verb_edjing.c`). |
+| Mirror Rust (desktop app) | `desktopRust/crates/ym-mse/src/lib.rs` (`Reverb`) | Bit-matching tank for the native Rust desktop player. |
 | Config + plumbing | `ReverbConfig` → `Player.setReverb` → `MsePlayer` / `AndroidLocalPlayer` / `JvmLocalPlayer` | One config object flows to whichever host is playing. |
-| UI | `commonUi/.../EqualizerSheet.kt` (`ReverbSection`) | The reverb panel in the sound sheet. |
+| UI | `commonUi/.../EqualizerSheet.kt` (`ReverbSection`) | Preset picker + normalized knobs in the sound sheet. |
 | Persistence | `audio_effects` (Rust) / shared prefs (Kotlin) | The setting survives restarts. |
 
-The tank is `mse/native/verb_edjing.c`, reconstructed from edjing Mix's `libsoundsystem.so` with Ghidra.
-Its delay lengths are the binary's 29761 Hz-normalised Dattorro values scaled to the host sample rate;
-the desktop app reaches the same C tank through `ym-mse`'s FFI.
+The tank's delay lengths are Dattorro's magic numbers (fixed, not re-scaled to the sample rate).
 
 ## Controls
 
-There is exactly **one** user-facing reverb slider on every platform (Android, desktop, Apple, JVM):
+**No single slider.** Reverb is configured with a preset picker plus normalized `0..1` knobs, one per
+tank parameter:
 
-| Control | What it does |
-|---------|--------------|
-| **Reverb Level** | Edjing's DryWet — how much reverb is mixed in. 0% = off; 50% is the Edjing default. |
+| Control | Range | What it does |
+|---------|-------|--------------|
+| Preset | Off / 9 rooms/halls/arenas / Custom | Loads a factory tuning and (except Off/Custom) enables reverb. |
+| Pre-delay | 0..1 | Delay before the reverb starts, relative to the tank's max pre-delay buffer. |
+| Pre-filter | 0..1 | Input low-pass amount. |
+| Input diffusion 1 / 2 | 0..1 | All-pass diffusion gains on the input stage. |
+| Decay | 0..1 | Reverb time (tank decay). |
+| Decay diffusion | 0..1 | Decay-stage all-pass diffusion. |
+| Damping | 0..1 | High-frequency damping in the tank. |
+| Mix | 0..1 | Wet/dry balance (0 = dry only, 1 = full wet). |
 
-RVT (tail length) stays fixed at Edjing's default **0.5** inside the engine, matching the single-knob design.
-Damping, predelay, width and diffusion are **not** user controls in Edjing: the DSP derives them from
-the sample rate and RVT/DryWet. Legacy config fields are kept only so old settings files still load;
-they are ignored by the engine.
+Choosing a room/hall/arena preset loads its values into the knobs and turns reverb on. Knobs stay
+editable after a preset, so a preset is a starting point, not a lock.
 
-## Default Configuration — Edjing Mix v7.42.00 native parity
+## Presets
 
-The DSP now follows the parameter model decompiled from edjing Mix's `libsoundsystem.so` with Ghidra.
-Edjing exposes only **RVT** and **DryWet** as user controls; its X/Y pad is the combined form
-`X = DryWet`, `Y = 1 - RVT`. Damping, predelay, width and diffusion are derived internally, not
-independent knobs.
+| Preset | Character |
+|--------|-----------|
+| Small Room | Short, bright, tight reflections |
+| Medium Room | Mid-sized room body |
+| Large Room | Bigger room, longer tail |
+| Small Hall | Concert-hall warmth, shorter |
+| Medium Hall | Full hall body |
+| Large Hall | Long, spacious hall |
+| Small Arena | Large open space, shorter |
+| Medium Arena | Arena-scale reverb |
+| Large Arena | Very long, open arena tail |
 
-Defaults (and the legacy field names that carry them in `ReverbConfig`):
+## Preset factory values
 
-| Edjing control | YMusic field | Default |
-|----------------|--------------|---------|
-| RVT (reverb time) | `room` / `rvt` | 0.5 |
-| DryWet / X (wet amount) | `mix` / `dryWet` | 0.5 |
-| Y | derived `1 - rvt` | 0.5 |
-| Active | `enabled` | false (off) |
-| Damping | derived from `crevdat_set_color(1.0)` at the sample rate | 0.2998 @ 48 kHz (was wrongly hard-coded to 0.95) |
-| Predelay | derived from raw RVT | ~1–21 samples (effectively no audible pre-delay) |
-| Input LPF | `cfolpf_set_cutOff(8000 Hz)`, stable-root coefficient | 0.381966 @ 48 kHz |
-| Input HPF | `cfohpf_set_cutOff(90 Hz)`, `exp(-2*pi*fc/rate)` | 0.988288 @ 48 kHz |
-| Width / diffusion | exact `crevdat_default_param` coefficients | wet 0.8 / dry 0.3; diffusion 0.75, 0.625, −0.7 |
+(preDelay, preFilter, inDiff1, inDiff2, decDiff, decay, damping, mix; all 0..1)
 
-Native mapping (from Ghidra):
-- `cdr_set_param(RVT)`: clamps 0..1 and stores `RVT * 0.7`; `crevdat_set_length` maps it piecewise
-  (`0.1 + 0.8*r` below 0.5, `0.66*(r-0.5) + 0.5` above) to tank decay.
-- `cdr_set_amount(DryWet)`: clamps 0..1 and scales by `0.41`; `cdr_compute_dry_wet_coeffs` uses
-  `1 - 0.9*DryWet` for the dry coefficient.
-- `cdr_set_X_and_Y(X, Y)`: overwrites amount with X and RVT with `1 - Y` — X/Y is authoritative.
-- Internal plate defaults: wet 0.8, dry 0.3, input HPF 90 Hz, input LPF 8 kHz, color 1.0.
-- Damping is derived, never stored: `crevdat_set_color(1.0)` computes
-  `f = cos(10600 * 2π / rate)` and `c = (2-f) - sqrt((f-2)² - 1)` → 0.2998 @ 48 kHz.
-  The old fixed 0.95 was a library default and is gone.
-- Both input filters are first-order, not biquads: `cfolpf_set_cutOff` uses the same stable-root
-  formula as the tank damping and `cfohpf_set_cutOff` uses `exp(-2π*90/rate)`; their exact
-  coefficients are computed at the runtime rate. No exp() approximation remains.
+| Preset | preDelay | preFilter | inDiff1 | inDiff2 | decDiff | decay | damping | mix |
+|--------|----------|-----------|---------|---------|---------|-------|---------|-----|
+| Small Room | 0.05 | 0.80 | 0.70 | 0.60 | 0.70 | 0.30 | 0.90 | 0.40 |
+| Medium Room | 0.08 | 0.82 | 0.72 | 0.62 | 0.70 | 0.45 | 0.85 | 0.45 |
+| Large Room | 0.10 | 0.84 | 0.74 | 0.64 | 0.70 | 0.60 | 0.80 | 0.50 |
+| Small Hall | 0.12 | 0.85 | 0.75 | 0.625 | 0.70 | 0.65 | 0.78 | 0.50 |
+| Medium Hall | 0.15 | 0.86 | 0.76 | 0.63 | 0.70 | 0.75 | 0.75 | 0.55 |
+| Large Hall | 0.18 | 0.87 | 0.78 | 0.64 | 0.70 | 0.85 | 0.70 | 0.60 |
+| Small Arena | 0.20 | 0.88 | 0.80 | 0.65 | 0.70 | 0.80 | 0.72 | 0.55 |
+| Medium Arena | 0.22 | 0.89 | 0.82 | 0.66 | 0.70 | 0.88 | 0.68 | 0.60 |
+| Large Arena | 0.25 | 0.90 | 0.84 | 0.68 | 0.70 | 0.92 | 0.65 | 0.60 |
 
-Older settings files still load: indices 14/16 are reused as RVT/DryWet; the other saved reverb
-values are ignored by the DSP. The single "Reverb Level" slider drives DryWet; RVT stays at the
-Edjing default 0.5 in the engine on every platform.
+## Native parameter vector
 
-### End-of-stream tail
+`audio_fx_set_reverb(fx, params[10])`, all 0..1 unless noted:
 
-When a track ends, the reverb tail is allowed to **drain** instead of being cut off: the DAC path
-keeps pulling wet-only frames until the tank rings out, so the last note fades naturally rather than
-stopping dead.
+- `[0]` active (0 = off, 1 = on)
+- `[1]` preDelay, `[2]` preFilter, `[3]` inputDiffusion1, `[4]` inputDiffusion2
+- `[5]` decayDiffusion, `[6]` decay, `[7]` damping, `[8]` mix (wet amount)
+- `[9]` reserved
+
+All call sites pass a 10-element array to `audio_fx_set_reverb` with no extra index assumptions.
+
+## Edit and reset
+
+- **Editable:** Yes. Every knob (preDelay, preFilter, inputDiffusion1/2, decayDiffusion, decay,
+  damping, mix) can be changed individually via the sound sheet UI. Nothing is collapsed into one
+  slider.
+- **Resettable:** Yes. The reset button in the equalizer dialog calls
+  `player.setReverb(ReverbConfig())`, restoring the default (disabled, preset CUSTOM, all knobs at
+  their default values).
+
+## End-of-stream tail
+
+When a track ends, the reverb tail is allowed to drain instead of being cut off: the DAC path keeps
+pulling wet-only frames until the tank rings out.
 
 ## Credits
 
-This reverb would not exist without the work below. Thank you.
-
-- **Jon Dattorro** — the algorithm. *"Effect Design Part 1: Reverberator and Other Filters"*,
-  Journal of the Audio Engineering Society, 1997 (CCRMA, Stanford). The tank topology, the 48 kHz
-  delay lengths and the diffusion structure are his.
+- **Jon Dattorro** — the algorithm. *Effect Design Part 1*, JAES 1997.
   <https://ccrma.stanford.edu/~dattorro/EffectDesignPart1.pdf>
-- **edjing Mix v7.42.00** — `libsoundsystem.so` was decompiled with Ghidra to recover the tank's
-  delay lengths, diffusion coefficients, first-order filter formulas and decay/damping mapping.
-- **YMusic** — the host application and its native DSP pipeline (`audio_fx.c`), into which the
-  reverb is integrated. YMusic is GPL-3.0; see [`LICENSE`](LICENSE). YMusic's port adapts the
-  Dattorro tank to Android, desktop (Rust FFI), Apple and Linux, driven by a single Reverb Level
-  control that matches edjing Mix's DryWet parameter.
+- **el-visio** — `dattorro-verb` port.
+  <https://github.com/el-visio/dattorro-verb>
+- **YMusic** — host application and native DSP pipeline. YMusic is GPL-3.0; see [`LICENSE`](LICENSE).

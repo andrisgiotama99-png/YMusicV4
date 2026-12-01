@@ -61,15 +61,15 @@ impl AudioEffects {
             if let Some(active) = saved.get(13) {
                 effects.tone.reverb = Reverb {
                     enabled: *active > 0.5,
-                    room: saved.get(14).copied().unwrap_or(0.5).clamp(0.0, 1.0),
-                    damp: saved.get(15).copied().unwrap_or(0.5).clamp(0.0, 1.0),
-                    mix: saved.get(16).copied().unwrap_or(0.5).clamp(0.0, 1.0),
-                    predelay_ms: saved.get(17).copied().unwrap_or(0.0).clamp(0.0, 200.0),
-                    width: saved.get(18).copied().unwrap_or(1.0).clamp(0.0, 1.0),
-                    pre_filter: saved.get(19).copied().unwrap_or(0.85).clamp(0.0, 1.0),
-                    input_diffusion1: saved.get(20).copied().unwrap_or(0.75).clamp(0.0, 1.0),
-                    input_diffusion2: saved.get(21).copied().unwrap_or(0.625).clamp(0.0, 1.0),
-                    decay_diffusion: saved.get(22).copied().unwrap_or(0.70).clamp(0.0, 1.0),
+                    preset: saved.get(14).copied().unwrap_or(10.0).clamp(0.0, 10.0) as i32,
+                    pre_delay: saved.get(15).copied().unwrap_or(0.1).clamp(0.0, 1.0),
+                    pre_filter: saved.get(16).copied().unwrap_or(0.85).clamp(0.0, 1.0),
+                    input_diffusion1: saved.get(17).copied().unwrap_or(0.75).clamp(0.0, 1.0),
+                    input_diffusion2: saved.get(18).copied().unwrap_or(0.625).clamp(0.0, 1.0),
+                    decay_diffusion: saved.get(19).copied().unwrap_or(0.70).clamp(0.0, 1.0),
+                    decay: saved.get(20).copied().unwrap_or(0.75).clamp(0.0, 1.0),
+                    damping: saved.get(21).copied().unwrap_or(0.95).clamp(0.0, 1.0),
+                    mix: saved.get(22).copied().unwrap_or(0.5).clamp(0.0, 1.0),
                 };
             }
         }
@@ -85,15 +85,15 @@ impl AudioEffects {
         let reverb = format!(
             "{},{},{},{},{},{},{},{},{},{}",
             if rv.enabled { "1" } else { "0" },
-            float(rv.room),
-            float(rv.damp),
-            float(rv.mix),
-            float(rv.predelay_ms),
-            float(rv.width),
+            float(rv.preset as f32),
+            float(rv.pre_delay),
             float(rv.pre_filter),
             float(rv.input_diffusion1),
             float(rv.input_diffusion2),
             float(rv.decay_diffusion),
+            float(rv.decay),
+            float(rv.damping),
+            float(rv.mix),
         );
         [
             (SPEED_KEY, float(self.speed)),

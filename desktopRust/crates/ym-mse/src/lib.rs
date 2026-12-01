@@ -15,58 +15,62 @@ pub use local::{AvStream, Cue, LocalAv, StreamKind};
 /// EQ bands' centre frequencies, Hz.
 pub const EQ_BANDS_HZ: [u32; 10] = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
 
-/// Edjing Mix v7.42.00 Dattorro plate reverb on the wet send only; mirrors the Kotlin `ReverbConfig`.
-/// `room` is Edjing's RVT and `mix` is its DryWet. X/Y is derived (X = DryWet, Y = 1 - RVT);
-/// damping, predelay and diffusion are derived inside the native DSP and the old fields are ignored.
+/// el-visio Dattorro reverb on the wet send only; mirrors the Kotlin `ReverbConfig`.
+/// Every control is normalized 0..1 and nothing is collapsed into a single slider. The tank
+/// takes preDelay/preFilter/inputDiffusion1/2/decayDiffusion/decay/damping directly plus
+/// `mix` for the wet/dry balance. See [`REVERB.md`](../../../REVERB.md).
 ///
-/// The tank is the Ghidra-reconstructed `verb_edjing.c` from edjing's `libsoundsystem.so`;
-/// this struct only carries the parameter vector to it. See [`REVERB.md`](../../../REVERB.md).
+/// The C parameter vector for `audio_fx_set_reverb`: active, preDelay, preFilter,
+/// inputDiffusion1, inputDiffusion2, decayDiffusion, decay, damping, mix, reserved.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Reverb {
     pub enabled: bool,
-    pub room: f32,
-    pub damp: f32,
-    pub mix: f32,
-    pub predelay_ms: f32,
-    pub width: f32,
+    /// ReverbPreset ordinal, mirroring Kotlin:
+    /// 0 OFF, 1 SMALL_ROOM, 2 MEDIUM_ROOM, 3 LARGE_ROOM, 4 SMALL_HALL, 5 MEDIUM_HALL,
+    /// 6 LARGE_HALL, 7 SMALL_ARENA, 8 MEDIUM_ARENA, 9 LARGE_ARENA, 10 CUSTOM.
+    pub preset: i32,
+    pub pre_delay: f32,
     pub pre_filter: f32,
     pub input_diffusion1: f32,
     pub input_diffusion2: f32,
     pub decay_diffusion: f32,
+    pub decay: f32,
+    pub damping: f32,
+    pub mix: f32,
 }
 
 impl Default for Reverb {
     fn default() -> Self {
         Self {
             enabled: false,
-            room: 0.5,       // RVT
-            damp: 0.7,       // ignored by the Edjing DSP mapping
-            mix: 0.5,        // DryWet / X
-            predelay_ms: 0.0, // derived from RVT in the DSP
-            width: 1.0,
+            preset: 10, // CUSTOM
+            pre_delay: 0.10,
             pre_filter: 0.85,
             input_diffusion1: 0.75,
             input_diffusion2: 0.625,
             decay_diffusion: 0.70,
+            decay: 0.75,
+            damping: 0.95,
+            mix: 0.50,
         }
     }
 }
 
 impl Reverb {
-    /// The C parameter vector for `audio_fx_set_reverb`: active, RVT, legacy damping (ignored),
-    /// DryWet/X, legacy predelay/width/diffusion (ignored). The Edjing Y value is derived as 1 - RVT.
+    /// The C parameter vector for `audio_fx_set_reverb`: active, preDelay, preFilter,
+    /// inputDiffusion1/2, decayDiffusion, decay, damping, mix, reserved — all normalized 0..1.
     pub(crate) fn params(&self) -> [f32; 10] {
         [
             if self.enabled { 1.0 } else { 0.0 },
-            self.room.clamp(0.0, 1.0),
-            self.damp.clamp(0.0, 1.0),
-            self.mix.clamp(0.0, 1.0),
-            self.predelay_ms.clamp(0.0, 200.0),
-            self.width.clamp(0.0, 1.0),
+            self.pre_delay.clamp(0.0, 1.0),
             self.pre_filter.clamp(0.0, 1.0),
             self.input_diffusion1.clamp(0.0, 1.0),
             self.input_diffusion2.clamp(0.0, 1.0),
             self.decay_diffusion.clamp(0.0, 1.0),
+            self.decay.clamp(0.0, 1.0),
+            self.damping.clamp(0.0, 1.0),
+            self.mix.clamp(0.0, 1.0),
+            0.0,
         ]
     }
 }

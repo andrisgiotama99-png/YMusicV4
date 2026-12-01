@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### CHANGED
+- Reverb: swapped Edjing plate tank for el-visio `dattorro-verb` (`mse/native/verb.c`); preset picker (Off, Small/Medium/Large Room, Hall, Arena, Custom) plus normalized 0..1 knobs (preDelay, preFilter, inputDiffusion1/2, decayDiffusion, decay, damping, mix) — no single slider; see [`REVERB.md`](REVERB.md).
+
 ## 4.0.27
 
 ### NEW

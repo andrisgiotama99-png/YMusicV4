@@ -9,11 +9,12 @@ extern "C" {
 
 #define AFX_BANDS 10
 #define AFX_LEVELS 64
-/* Parameter vector for audio_fx_set_reverb, in order:
- * [0] active (0 = off), [1] RVT 0..1 (Edjing reverb time), [2] legacy damping (ignored),
- * [3] DryWet 0..1 (Edjing wet amount; X = DryWet, Y = 1 - RVT), [4] legacy predelay ms (ignored),
- * [5] legacy width (ignored), [6..9] legacy diffusion (ignored).
- * Damping, predelay and diffusion are derived inside the DSP exactly like edjing Mix v7.42.00. */
+/* Parameter vector for audio_fx_set_reverb, in order (all 0..1 unless noted):
+ * [0] active (0 = off, 1 = on), [1] preDelay, [2] preFilter, [3] inputDiffusion1,
+ * [4] inputDiffusion2, [5] decayDiffusion, [6] decay (reverb time), [7] damping,
+ * [8] mix (wet amount), [9] reserved.
+ * Fed straight to the el-visio Dattorro tank (github.com/el-visio/dattorro-verb);
+ * nothing is derived or ignored. */
 #define AFX_REVERB_PARAMS 10
 
 typedef struct AudioFx AudioFx;

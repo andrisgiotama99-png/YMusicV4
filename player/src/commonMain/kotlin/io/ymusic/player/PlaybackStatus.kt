@@ -46,29 +46,74 @@ fun isPlaying(status: PlaybackStatus, queue: QueueState): Boolean =
 /** How the video fills its surface. Mirrors the legacy player's scale modes. */
 enum class ScaleMode { COVER, FILL, CONTAIN }
 
-/** Edjing Mix v7.42.00 Dattorro plate reverb, on the wet send only.
- *
- * Only two user controls exist in edjing's native engine: [rvt] (reverb time, exposed here as
- * [room] for source compatibility) and [dryWet] (wet amount, exposed here as [mix]). Its XY pad
- * sets both at once: X = DryWet and Y = 1 - RVT; [x] and [y] expose that derived pair.
- * Damping, predelay, width and diffusion are derived inside the DSP from RVT/DryWet, so the
- * legacy fields below are kept only for old settings files and are ignored by the engine. */
+/** el-visio Dattorro reverb on the wet send only (github.com/el-visio/dattorro-verb).
+ * Every control is normalized 0..1 and nothing is collapsed into a single slider: pick a
+ * preset (or CUSTOM) and tweak the knobs. RVT/damping/etc. from the old Edjing config are
+ * gone — the tank takes preDelay/preFilter/inputDiffusion1/2/decayDiffusion/decay/damping
+ * directly, plus [mix] for the wet/dry balance. Old fields are kept below as deprecated
+ * aliases so existing settings files still load without crashing. */
+enum class ReverbPreset {
+    OFF, SMALL_ROOM, MEDIUM_ROOM, LARGE_ROOM,
+    SMALL_HALL, MEDIUM_HALL, LARGE_HALL,
+    SMALL_ARENA, MEDIUM_ARENA, LARGE_ARENA, CUSTOM
+}
+
+companion {
+    /** Factory values for each preset (preDelay, preFilter, inDiff1, inDiff2, decDiff, decay, damping, mix). */
+    fun presetParams(p: ReverbPreset): FloatArray = when (p) {
+        ReverbPreset.SMALL_ROOM -> floatArrayOf(0.05f, 0.80f, 0.70f, 0.60f, 0.70f, 0.30f, 0.90f, 0.40f)
+        ReverbPreset.MEDIUM_ROOM -> floatArrayOf(0.08f, 0.82f, 0.72f, 0.62f, 0.70f, 0.45f, 0.85f, 0.45f)
+        ReverbPreset.LARGE_ROOM -> floatArrayOf(0.10f, 0.84f, 0.74f, 0.64f, 0.70f, 0.60f, 0.80f, 0.50f)
+        ReverbPreset.SMALL_HALL -> floatArrayOf(0.12f, 0.85f, 0.75f, 0.625f, 0.70f, 0.65f, 0.78f, 0.50f)
+        ReverbPreset.MEDIUM_HALL -> floatArrayOf(0.15f, 0.86f, 0.76f, 0.63f, 0.70f, 0.75f, 0.75f, 0.55f)
+        ReverbPreset.LARGE_HALL -> floatArrayOf(0.18f, 0.87f, 0.78f, 0.64f, 0.70f, 0.85f, 0.70f, 0.60f)
+        ReverbPreset.SMALL_ARENA -> floatArrayOf(0.20f, 0.88f, 0.80f, 0.65f, 0.70f, 0.80f, 0.72f, 0.55f)
+        ReverbPreset.MEDIUM_ARENA -> floatArrayOf(0.22f, 0.89f, 0.82f, 0.66f, 0.70f, 0.88f, 0.68f, 0.60f)
+        ReverbPreset.LARGE_ARENA -> floatArrayOf(0.25f, 0.90f, 0.84f, 0.68f, 0.70f, 0.92f, 0.65f, 0.60f)
+        else -> floatArrayOf(0.10f, 0.85f, 0.75f, 0.625f, 0.70f, 0.75f, 0.95f, 0.50f) // OFF / CUSTOM
+    }
+}
+
+/** el-visio Dattorro reverb config. All controls normalized 0..1. */
 data class ReverbConfig(
     val enabled: Boolean = false,
-    val room: Float = 0.5f,
-    val damp: Float = 0.7f,
-    val mix: Float = 0.5f,
-    val predelayMs: Float = 0f,
-    val width: Float = 1f,
+    val preset: ReverbPreset = ReverbPreset.CUSTOM,
+    val preDelay: Float = 0.1f,
     val preFilter: Float = 0.85f,
     val inputDiffusion1: Float = 0.75f,
     val inputDiffusion2: Float = 0.625f,
     val decayDiffusion: Float = 0.70f,
+    val decay: Float = 0.75f,
+    val damping: Float = 0.95f,
+    val mix: Float = 0.5f,
 ) {
-    val rvt: Float get() = room.coerceIn(0f, 1f)
+    /** Apply a preset's values (keeps enabled/preset as-is). */
+    fun withPreset(p: ReverbPreset): ReverbConfig {
+        val pz = presetParams(p)
+        return copy(
+            preDelay = pz[0], preFilter = pz[1], inputDiffusion1 = pz[2],
+            inputDiffusion2 = pz[3], decayDiffusion = pz[4], decay = pz[5],
+            damping = pz[6], mix = pz[7],
+        )
+    }
+
+    // --- Deprecated Edjing aliases (kept so old settings files still load; ignored by DSP) ---
+    @Deprecated("Use decay instead", replaceWith = ReplaceWith("decay"))
+    val room: Float get() = decay.coerceIn(0f, 1f)
+    @Deprecated("Use damping instead", replaceWith = ReplaceWith("damping"))
+    val damp: Float get() = damping.coerceIn(0f, 1f)
+    @Deprecated("Use mix instead", replaceWith = ReplaceWith("mix"))
     val dryWet: Float get() = mix.coerceIn(0f, 1f)
-    val x: Float get() = dryWet
-    val y: Float get() = 1f - rvt
+    @Deprecated("No longer used; preDelay replaces it", replaceWith = ReplaceWith("0f"))
+    val predelayMs: Float get() = 0f
+    @Deprecated("No longer used", replaceWith = ReplaceWith("1f"))
+    val width: Float get() = 1f
+    @Deprecated("No longer used", replaceWith = ReplaceWith("0.7f"))
+    val rvt: Float get() = decay.coerceIn(0f, 1f)
+    @Deprecated("No longer used", replaceWith = ReplaceWith("0f"))
+    val x: Float get() = 0f
+    @Deprecated("No longer used", replaceWith = ReplaceWith("1f"))
+    val y: Float get() = 1f
 }
 
 /**

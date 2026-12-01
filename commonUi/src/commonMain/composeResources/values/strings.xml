@@ -875,7 +875,17 @@
     <string name="sound_reverb_prefilter">Pre-filter</string>
     <string name="sound_reverb_indiff1">Input diffusion 1</string>
     <string name="sound_reverb_indiff2">Input diffusion 2</string>
-    <string name="sound_reverb_decaydiff">Difusi peluruhan</string>
+    <string name="sound_reverb_decay">Decay</string>
+    <string name="sound_reverb_decaydiffusion">Decay diffusion</string>
     <string name="sound_reverb_level">Reverb Level</string>
     <string name="sound_reverb_preset_off">Off</string>
+    <string name="sound_reverb_preset_small_room">Small Room</string>
+    <string name="sound_reverb_preset_medium_room">Medium Room</string>
+    <string name="sound_reverb_preset_large_room">Large Room</string>
+    <string name="sound_reverb_preset_small_hall">Small Hall</string>
+    <string name="sound_reverb_preset_medium_hall">Medium Hall</string>
+    <string name="sound_reverb_preset_large_hall">Large Hall</string>
+    <string name="sound_reverb_preset_small_arena">Small Arena</string>
+    <string name="sound_reverb_preset_medium_arena">Medium Arena</string>
+    <string name="sound_reverb_preset_large_arena">Large Arena</string>
 </resources>

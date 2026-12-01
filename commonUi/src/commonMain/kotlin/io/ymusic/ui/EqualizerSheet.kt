@@ -66,6 +66,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.ymusic.player.ReverbConfig
+import io.ymusic.player.ReverbPreset
 import io.ymusic.settings.AppSettings
 import io.ymusic.ui.resources.Res
 import io.ymusic.ui.resources.a11y_eq_preamp
@@ -697,7 +698,24 @@ internal fun eqPresetLabel(eqBands: List<Float>): StringResource {
 private fun bandsMatch(a: List<Float>, b: List<Float>): Boolean =
     a.size == b.size && a.indices.all { abs(a[it] - b[it]) < 0.2f }
 
-/** Reverb: one "Reverb Level" knob that drives Edjing's DryWet amount — 0% = off, above 0% = on. RVT stays at the Edjing default 0.5 in the DSP. */
+/** Reverb: a preset picker plus normalized 0..1 knobs for the el-visio Dattorro tank
+ * (preDelay, preFilter, inputDiffusion1/2, decayDiffusion, decay, damping, mix) — never a
+ * single slider. Picking a room/hall/arena preset enables reverb and loads its values;
+ * "Off" disables it; "CUSTOM" keeps the current knob values. */
+private val REVERB_PRESETS = listOf(
+    ReverbPreset.OFF to Res.string.sound_reverb_preset_off,
+    ReverbPreset.SMALL_ROOM to Res.string.sound_reverb_preset_small_room,
+    ReverbPreset.MEDIUM_ROOM to Res.string.sound_reverb_preset_medium_room,
+    ReverbPreset.LARGE_ROOM to Res.string.sound_reverb_preset_large_room,
+    ReverbPreset.SMALL_HALL to Res.string.sound_reverb_preset_small_hall,
+    ReverbPreset.MEDIUM_HALL to Res.string.sound_reverb_preset_medium_hall,
+    ReverbPreset.LARGE_HALL to Res.string.sound_reverb_preset_large_hall,
+    ReverbPreset.SMALL_ARENA to Res.string.sound_reverb_preset_small_arena,
+    ReverbPreset.MEDIUM_ARENA to Res.string.sound_reverb_preset_medium_arena,
+    ReverbPreset.LARGE_ARENA to Res.string.sound_reverb_preset_large_arena,
+    ReverbPreset.CUSTOM to Res.string.sound_reverb_preset_custom,
+)
+
 @Composable
 private fun ReverbSection(
     reverb: ReverbConfig,
@@ -709,23 +727,81 @@ private fun ReverbSection(
         modifier = modifier.fillMaxWidth().padding(horizontal = DesignSpacing.Space16),
         verticalArrangement = Arrangement.spacedBy(DesignSpacing.Space8),
     ) {
-        if (enabled) {
-            // Off is represented by level 0 even if a stale config still carries a wet amount.
-            val level = if (reverb.enabled) reverb.dryWet else 0f
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                RotaryKnob(
-                    enabled = enabled,
-                    title = stringResource(Res.string.sound_reverb_level),
-                    fraction = level,
-                    valueText = "${(level * 100).roundToInt()}%",
-                    keyStep = 0.05f,
-                    onChange = { onChange(reverb.copy(enabled = it > 0f, mix = it)) },
+        if (!enabled) return@Column
+
+        // Preset picker.
+        var open by remember { mutableStateOf(false) }
+        val shape = RoundedCornerShape(8.dp)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(shape)
+                .background(DesignColors.SettingsCard)
+                .border(1.dp, DesignColors.OutlineSoft, shape)
+                .clickable(role = Role.DropdownList) { open = true }
+                .padding(horizontal = DesignSpacing.Space8 + DesignSpacing.Space2, vertical = DesignSpacing.Space4 + DesignSpacing.Space2),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                stringResource(REVERB_PRESETS.first { it.first == reverb.preset }.second),
+                style = TextStyle(fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = DesignColors.Ink),
+            )
+            val chevron = DesignColors.InkSecondary
+            Canvas(Modifier.size(10.dp)) {
+                val path = Path().apply {
+                    moveTo(size.width * 0.2f, size.height * 0.35f)
+                    lineTo(size.width * 0.5f, size.height * 0.65f)
+                    lineTo(size.width * 0.8f, size.height * 0.35f)
+                }
+                drawPath(path, chevron, style = Stroke(1.6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+            }
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            REVERB_PRESETS.forEach { (p, label) ->
+                DropdownMenuItem(
+                    text = { Text(stringResource(label)) },
+                    onClick = {
+                        val next = when {
+                            p == ReverbPreset.OFF -> reverb.copy(enabled = false, preset = ReverbPreset.OFF)
+                            p == ReverbPreset.CUSTOM -> reverb.copy(enabled = true, preset = ReverbPreset.CUSTOM)
+                            else -> reverb.copy(enabled = true, preset = p).withPreset(p)
+                        }
+                        onChange(next)
+                        open = false
+                    },
                 )
             }
         }
+
+        // Normalized knobs (0..1), never a single slider.
+        if (reverb.enabled) {
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(DesignSpacing.Space8),
+            ) {
+                rvKnob(Res.string.sound_reverb_predelay, reverb.preDelay) { onChange(reverb.copy(preDelay = it)) }
+                rvKnob(Res.string.sound_reverb_prefilter, reverb.preFilter) { onChange(reverb.copy(preFilter = it)) }
+                rvKnob(Res.string.sound_reverb_indiff1, reverb.inputDiffusion1) { onChange(reverb.copy(inputDiffusion1 = it)) }
+                rvKnob(Res.string.sound_reverb_indiff2, reverb.inputDiffusion2) { onChange(reverb.copy(inputDiffusion2 = it)) }
+                rvKnob(Res.string.sound_reverb_decay, reverb.decay) { onChange(reverb.copy(decay = it)) }
+                rvKnob(Res.string.sound_reverb_decaydiffusion, reverb.decayDiffusion) { onChange(reverb.copy(decayDiffusion = it)) }
+                rvKnob(Res.string.sound_reverb_damp, reverb.damping) { onChange(reverb.copy(damping = it)) }
+                rvKnob(Res.string.sound_reverb_mix, reverb.mix) { onChange(reverb.copy(mix = it)) }
+            }
+        }
     }
+}
+
+/** One normalized reverb knob (0..1 = 0..100%). */
+@Composable
+private fun rvKnob(string: Int, fraction: Float, onChange: (Float) -> Unit) {
+    RotaryKnob(
+        enabled = true,
+        title = stringResource(string),
+        fraction = fraction.coerceIn(0f, 1f),
+        valueText = "${(fraction * 100).roundToInt()}%",
+        keyStep = 0.05f,
+        onChange = onChange,
+    )
 }

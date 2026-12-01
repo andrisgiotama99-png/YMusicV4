@@ -11,6 +11,7 @@ import io.ymusic.player.LoopMode
 import io.ymusic.player.PlayableItem
 import io.ymusic.player.Player
 import io.ymusic.player.ReverbConfig
+import io.ymusic.player.ReverbPreset
 import io.ymusic.player.VideoQualityState
 import io.ymusic.remoteconfig.ApiService
 import io.ymusic.remoteconfig.RemoteConfigData
@@ -385,18 +386,21 @@ class AppGraph(
                     player.setEqBands(eq.drop(2).take(10))
                     eq.getOrNull(12)?.let { player.setPreamp(it) }
                     eq.getOrNull(13)?.let { active ->
+                        val preset = ReverbPreset.values().getOrNull(
+                            eq.getOrNull(14)?.toIntOrNull() ?: ReverbPreset.CUSTOM.ordinal
+                        ) ?: ReverbPreset.CUSTOM
                         player.setReverb(
                             ReverbConfig(
                                 enabled = active > 0.5f,
-                                room = (eq.getOrNull(14) ?: 0.5f).coerceIn(0f, 1f), // RVT
-                                damp = (eq.getOrNull(15) ?: 0.7f).coerceIn(0f, 1f),
-                                mix = (eq.getOrNull(16) ?: 0.5f).coerceIn(0f, 1f), // DryWet / X
-                                predelayMs = 0f,
-                                width = (eq.getOrNull(18) ?: 1f).coerceIn(0f, 1f),
-                                preFilter = (eq.getOrNull(19) ?: 0.85f).coerceIn(0f, 1f),
-                                inputDiffusion1 = (eq.getOrNull(20) ?: 0.75f).coerceIn(0f, 1f),
-                                inputDiffusion2 = (eq.getOrNull(21) ?: 0.625f).coerceIn(0f, 1f),
-                                decayDiffusion = (eq.getOrNull(22) ?: 0.70f).coerceIn(0f, 1f),
+                                preset = preset,
+                                preDelay = (eq.getOrNull(15) ?: 0.1f).coerceIn(0f, 1f),
+                                preFilter = (eq.getOrNull(16) ?: 0.85f).coerceIn(0f, 1f),
+                                inputDiffusion1 = (eq.getOrNull(17) ?: 0.75f).coerceIn(0f, 1f),
+                                inputDiffusion2 = (eq.getOrNull(18) ?: 0.625f).coerceIn(0f, 1f),
+                                decayDiffusion = (eq.getOrNull(19) ?: 0.70f).coerceIn(0f, 1f),
+                                decay = (eq.getOrNull(20) ?: 0.75f).coerceIn(0f, 1f),
+                                damping = (eq.getOrNull(21) ?: 0.95f).coerceIn(0f, 1f),
+                                mix = (eq.getOrNull(22) ?: 0.5f).coerceIn(0f, 1f),
                             ),
                         )
                     }
@@ -419,14 +423,16 @@ class AppGraph(
                         settings.putString(PlaybackVolumeKey, levels[0].toString())
                         settings.putString(PlaybackSpeedKey, levels[1].toString())
                         settings.putString(PlaybackPitchKey, levels[2].toString())
-                        // bass, virtualizer, 10 bands, preamp, then reverb (enabled, room, damp, mix, predelay, width) —
-                        // appended last so older 12/13-value saves still load.
+                        // bass, virtualizer, 10 bands, preamp, then reverb (enabled, preset,
+                        // preDelay, preFilter, inputDiffusion1/2, decayDiffusion, decay, damping,
+                        // mix) — appended last so older saves still load.
                         val reverb = listOf(
                             if (rv.enabled) "1" else "0",
-                            rv.room.toString(), rv.damp.toString(), rv.mix.toString(),
-                            rv.predelayMs.toString(), rv.width.toString(),
-                            rv.preFilter.toString(), rv.inputDiffusion1.toString(),
-                            rv.inputDiffusion2.toString(), rv.decayDiffusion.toString(),
+                            rv.preset.ordinal.toString(),
+                            rv.preDelay.toString(), rv.preFilter.toString(),
+                            rv.inputDiffusion1.toString(), rv.inputDiffusion2.toString(),
+                            rv.decayDiffusion.toString(), rv.decay.toString(),
+                            rv.damping.toString(), rv.mix.toString(),
                         ).joinToString(",")
                         settings.putString(PlaybackEqKey, "${eq.first},${eq.second},${eq.third.first.joinToString(",")},${eq.third.second},$reverb")
                     }

@@ -664,15 +664,15 @@ class MsePlayer internal constructor(
             videoSurface.setReverb(
                 floatArrayOf(
                     if (rv.enabled) 1f else 0f,
-                    rv.rvt.coerceIn(0f, 1f),
-                    rv.damp.coerceIn(0f, 1f),
-                    rv.dryWet.coerceIn(0f, 1f),
-                    rv.predelayMs.coerceIn(0f, 200f),
-                    rv.width.coerceIn(0f, 1f),
+                    rv.preDelay.coerceIn(0f, 1f),
                     rv.preFilter.coerceIn(0f, 1f),
                     rv.inputDiffusion1.coerceIn(0f, 1f),
                     rv.inputDiffusion2.coerceIn(0f, 1f),
                     rv.decayDiffusion.coerceIn(0f, 1f),
+                    rv.decay.coerceIn(0f, 1f),
+                    rv.damping.coerceIn(0f, 1f),
+                    rv.mix.coerceIn(0f, 1f),
+                    0f,
                 ),
             )
         }
