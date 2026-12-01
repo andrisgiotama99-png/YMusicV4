@@ -58,22 +58,6 @@ enum class ReverbPreset {
     SMALL_ARENA, MEDIUM_ARENA, LARGE_ARENA, CUSTOM
 }
 
-companion {
-    /** Factory values for each preset (preDelay, preFilter, inDiff1, inDiff2, decDiff, decay, damping, mix). */
-    fun presetParams(p: ReverbPreset): FloatArray = when (p) {
-        ReverbPreset.SMALL_ROOM -> floatArrayOf(0.05f, 0.80f, 0.70f, 0.60f, 0.70f, 0.30f, 0.90f, 0.40f)
-        ReverbPreset.MEDIUM_ROOM -> floatArrayOf(0.08f, 0.82f, 0.72f, 0.62f, 0.70f, 0.45f, 0.85f, 0.45f)
-        ReverbPreset.LARGE_ROOM -> floatArrayOf(0.10f, 0.84f, 0.74f, 0.64f, 0.70f, 0.60f, 0.80f, 0.50f)
-        ReverbPreset.SMALL_HALL -> floatArrayOf(0.12f, 0.85f, 0.75f, 0.625f, 0.70f, 0.65f, 0.78f, 0.50f)
-        ReverbPreset.MEDIUM_HALL -> floatArrayOf(0.15f, 0.86f, 0.76f, 0.63f, 0.70f, 0.75f, 0.75f, 0.55f)
-        ReverbPreset.LARGE_HALL -> floatArrayOf(0.18f, 0.87f, 0.78f, 0.64f, 0.70f, 0.85f, 0.70f, 0.60f)
-        ReverbPreset.SMALL_ARENA -> floatArrayOf(0.20f, 0.88f, 0.80f, 0.65f, 0.70f, 0.80f, 0.72f, 0.55f)
-        ReverbPreset.MEDIUM_ARENA -> floatArrayOf(0.22f, 0.89f, 0.82f, 0.66f, 0.70f, 0.88f, 0.68f, 0.60f)
-        ReverbPreset.LARGE_ARENA -> floatArrayOf(0.25f, 0.90f, 0.84f, 0.68f, 0.70f, 0.92f, 0.65f, 0.60f)
-        else -> floatArrayOf(0.10f, 0.85f, 0.75f, 0.625f, 0.70f, 0.75f, 0.95f, 0.50f) // OFF / CUSTOM
-    }
-}
-
 /** el-visio Dattorro reverb config. All controls normalized 0..1. */
 data class ReverbConfig(
     val enabled: Boolean = false,
@@ -87,6 +71,21 @@ data class ReverbConfig(
     val damping: Float = 0.95f,
     val mix: Float = 0.5f,
 ) {
+    companion object {
+        /** Factory values for each preset (preDelay, preFilter, inDiff1, inDiff2, decDiff, decay, damping, mix). */
+        fun presetParams(p: ReverbPreset): FloatArray = when (p) {
+            ReverbPreset.SMALL_ROOM -> floatArrayOf(0.05f, 0.80f, 0.70f, 0.60f, 0.70f, 0.30f, 0.90f, 0.40f)
+            ReverbPreset.MEDIUM_ROOM -> floatArrayOf(0.08f, 0.82f, 0.72f, 0.62f, 0.70f, 0.45f, 0.85f, 0.45f)
+            ReverbPreset.LARGE_ROOM -> floatArrayOf(0.10f, 0.84f, 0.74f, 0.64f, 0.70f, 0.60f, 0.80f, 0.50f)
+            ReverbPreset.SMALL_HALL -> floatArrayOf(0.12f, 0.85f, 0.75f, 0.625f, 0.70f, 0.65f, 0.78f, 0.50f)
+            ReverbPreset.MEDIUM_HALL -> floatArrayOf(0.15f, 0.86f, 0.76f, 0.63f, 0.70f, 0.75f, 0.75f, 0.55f)
+            ReverbPreset.LARGE_HALL -> floatArrayOf(0.18f, 0.87f, 0.78f, 0.64f, 0.70f, 0.85f, 0.70f, 0.60f)
+            ReverbPreset.SMALL_ARENA -> floatArrayOf(0.20f, 0.88f, 0.80f, 0.65f, 0.70f, 0.80f, 0.72f, 0.55f)
+            ReverbPreset.MEDIUM_ARENA -> floatArrayOf(0.22f, 0.89f, 0.82f, 0.66f, 0.70f, 0.88f, 0.68f, 0.60f)
+            ReverbPreset.LARGE_ARENA -> floatArrayOf(0.25f, 0.90f, 0.84f, 0.68f, 0.70f, 0.92f, 0.65f, 0.60f)
+            else -> floatArrayOf(0.10f, 0.85f, 0.75f, 0.625f, 0.70f, 0.75f, 0.95f, 0.50f) // OFF / CUSTOM
+        }
+    }
     /** Apply a preset's values (keeps enabled/preset as-is). */
     fun withPreset(p: ReverbPreset): ReverbConfig {
         val pz = presetParams(p)
