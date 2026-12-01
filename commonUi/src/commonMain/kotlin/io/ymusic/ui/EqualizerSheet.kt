@@ -101,6 +101,14 @@ import io.ymusic.ui.resources.sound_reverb_preset_small_arena
 import io.ymusic.ui.resources.sound_reverb_preset_medium_arena
 import io.ymusic.ui.resources.sound_reverb_preset_large_arena
 import io.ymusic.ui.resources.sound_reverb_preset_custom
+import io.ymusic.ui.resources.sound_reverb_damp
+import io.ymusic.ui.resources.sound_reverb_decay
+import io.ymusic.ui.resources.sound_reverb_decaydiffusion
+import io.ymusic.ui.resources.sound_reverb_indiff1
+import io.ymusic.ui.resources.sound_reverb_indiff2
+import io.ymusic.ui.resources.sound_reverb_mix
+import io.ymusic.ui.resources.sound_reverb_predelay
+import io.ymusic.ui.resources.sound_reverb_prefilter
 import io.ymusic.ui.resources.sound_virtualizer_title
 import io.ymusic.ui.trimFloat
 import org.jetbrains.compose.resources.StringResource
