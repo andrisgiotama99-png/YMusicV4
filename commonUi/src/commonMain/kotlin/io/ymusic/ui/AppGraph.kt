@@ -11,7 +11,6 @@ import io.ymusic.player.LoopMode
 import io.ymusic.player.PlayableItem
 import io.ymusic.player.Player
 import io.ymusic.player.ReverbConfig
-import io.ymusic.player.ReverbPreset
 import io.ymusic.player.VideoQualityState
 import io.ymusic.remoteconfig.ApiService
 import io.ymusic.remoteconfig.RemoteConfigData
@@ -386,21 +385,14 @@ class AppGraph(
                     player.setEqBands(eq.drop(2).take(10))
                     eq.getOrNull(12)?.let { player.setPreamp(it) }
                     eq.getOrNull(13)?.let { active ->
-                        val preset = ReverbPreset.values().getOrNull(
-                            eq.getOrNull(14)?.toInt() ?: ReverbPreset.CUSTOM.ordinal
-                        ) ?: ReverbPreset.CUSTOM
                         player.setReverb(
                             ReverbConfig(
                                 enabled = active > 0.5f,
-                                preset = preset,
-                                preDelay = (eq.getOrNull(15) ?: 0.1f).coerceIn(0f, 1f),
-                                preFilter = (eq.getOrNull(16) ?: 0.85f).coerceIn(0f, 1f),
-                                inputDiffusion1 = (eq.getOrNull(17) ?: 0.75f).coerceIn(0f, 1f),
-                                inputDiffusion2 = (eq.getOrNull(18) ?: 0.625f).coerceIn(0f, 1f),
-                                decayDiffusion = (eq.getOrNull(19) ?: 0.70f).coerceIn(0f, 1f),
-                                decay = (eq.getOrNull(20) ?: 0.75f).coerceIn(0f, 1f),
-                                damping = (eq.getOrNull(21) ?: 0.95f).coerceIn(0f, 1f),
-                                mix = (eq.getOrNull(22) ?: 0.5f).coerceIn(0f, 1f),
+                                // Edjing Mix reverb parameters: dry/wet (mix), rvt (decay), x (preDelay), y (damping)
+                                mix = (eq.getOrNull(13) ?: 0.5f).coerceIn(0f, 1f),
+                                decay = (eq.getOrNull(14) ?: 0.75f).coerceIn(0f, 1f),
+                                preDelay = (eq.getOrNull(15) ?: 0f).coerceIn(0f, 1f),
+                                damping = (eq.getOrNull(16) ?: 0f).coerceIn(0f, 1f),
                             ),
                         )
                     }
