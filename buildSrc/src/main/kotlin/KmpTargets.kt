@@ -37,9 +37,9 @@ fun KotlinMultiplatformExtension.withAppleTargets(
 
     if (hostOs.isMacOsX && !hostIsArm64 || !isHostCompatibleMode) {
         listOf(
-            macosX64(),
-            tvosX64(),
-            watchosX64(),
+            macosArm64(),
+            tvosArm64(),
+            watchosArm64(),
         ).forEach(configure)
     }
 }
@@ -86,7 +86,7 @@ fun KotlinMultiplatformExtension.withMacosTargets(
         macosArm64().configure()
     }
     if (hostOs.isMacOsX && !hostIsArm64 || !isHostCompatibleMode) {
-        macosX64().configure()
+        macosArm64().configure()
     }
 }
 
