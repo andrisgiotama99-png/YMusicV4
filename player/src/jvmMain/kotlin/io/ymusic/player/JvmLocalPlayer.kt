@@ -775,13 +775,13 @@ private fun parseAvStream(line: String): AvStreamRow? {
 private fun reverbParams(rv: ReverbConfig): FloatArray =
     floatArrayOf(
         if (rv.enabled) 1f else 0f,
-        rv.preDelay.coerceIn(0f, 1f),
-        rv.preFilter.coerceIn(0f, 1f),
-        rv.inputDiffusion1.coerceIn(0f, 1f),
-        rv.inputDiffusion2.coerceIn(0f, 1f),
-        rv.decayDiffusion.coerceIn(0f, 1f),
-        rv.decay.coerceIn(0f, 1f),
-        rv.damping.coerceIn(0f, 1f),
-        rv.mix.coerceIn(0f, 1f),
-        0f,
+        0f, // preDelay — diabaikan (user request "abaikan x")
+        1f, // preFilter — diabaikan (user request "abaikan y")
+        0.75f, // inputDiffusion1 — default Edjing CUSTOM
+        0.625f, // inputDiffusion2 — default Edjing CUSTOM
+        0.70f, // decayDiffusion — default Edjing CUSTOM
+        rv.decay.coerceIn(0f, 1f), // decay/RVT — parameter utama "reverb level"
+        0.95f, // damping — default Edjing CUSTOM
+        rv.mix.coerceIn(0f, 1f), // mix/dry-wet — parameter utama "dry/wet"
+        0f, // reserved
     )

@@ -61,58 +61,13 @@ enum class ReverbPreset {
 /** el-visio Dattorro reverb config. All controls normalized 0..1. */
 data class ReverbConfig(
     val enabled: Boolean = false,
-    val preset: ReverbPreset = ReverbPreset.CUSTOM,
-    val preDelay: Float = 0.1f,
-    val preFilter: Float = 0.85f,
-    val inputDiffusion1: Float = 0.75f,
-    val inputDiffusion2: Float = 0.625f,
-    val decayDiffusion: Float = 0.70f,
     val decay: Float = 0.75f,
-    val damping: Float = 0.95f,
     val mix: Float = 0.5f,
 ) {
+    /** CUSTOM preset values (decay, mix). */
     companion object {
-        /** Factory values for each preset (preDelay, preFilter, inDiff1, inDiff2, decDiff, decay, damping, mix). */
-        fun presetParams(p: ReverbPreset): FloatArray = when (p) {
-            ReverbPreset.SMALL_ROOM -> floatArrayOf(0.05f, 0.80f, 0.70f, 0.60f, 0.70f, 0.30f, 0.90f, 0.40f)
-            ReverbPreset.MEDIUM_ROOM -> floatArrayOf(0.08f, 0.82f, 0.72f, 0.62f, 0.70f, 0.45f, 0.85f, 0.45f)
-            ReverbPreset.LARGE_ROOM -> floatArrayOf(0.10f, 0.84f, 0.74f, 0.64f, 0.70f, 0.60f, 0.80f, 0.50f)
-            ReverbPreset.SMALL_HALL -> floatArrayOf(0.12f, 0.85f, 0.75f, 0.625f, 0.70f, 0.65f, 0.78f, 0.50f)
-            ReverbPreset.MEDIUM_HALL -> floatArrayOf(0.15f, 0.86f, 0.76f, 0.63f, 0.70f, 0.75f, 0.75f, 0.55f)
-            ReverbPreset.LARGE_HALL -> floatArrayOf(0.18f, 0.87f, 0.78f, 0.64f, 0.70f, 0.85f, 0.70f, 0.60f)
-            ReverbPreset.SMALL_ARENA -> floatArrayOf(0.20f, 0.88f, 0.80f, 0.65f, 0.70f, 0.80f, 0.72f, 0.55f)
-            ReverbPreset.MEDIUM_ARENA -> floatArrayOf(0.22f, 0.89f, 0.82f, 0.66f, 0.70f, 0.88f, 0.68f, 0.60f)
-            ReverbPreset.LARGE_ARENA -> floatArrayOf(0.25f, 0.90f, 0.84f, 0.68f, 0.70f, 0.92f, 0.65f, 0.60f)
-            else -> floatArrayOf(0.10f, 0.85f, 0.75f, 0.625f, 0.70f, 0.75f, 0.95f, 0.50f) // OFF / CUSTOM
-        }
+        val CUSTOM_DECAY_MIX = floatArrayOf(0.75f, 0.5f)
     }
-    /** Apply a preset's values (keeps enabled/preset as-is). */
-    fun withPreset(p: ReverbPreset): ReverbConfig {
-        val pz = presetParams(p)
-        return copy(
-            preDelay = pz[0], preFilter = pz[1], inputDiffusion1 = pz[2],
-            inputDiffusion2 = pz[3], decayDiffusion = pz[4], decay = pz[5],
-            damping = pz[6], mix = pz[7],
-        )
-    }
-
-    // --- Deprecated Edjing aliases (kept so old settings files still load; ignored by DSP) ---
-    @Deprecated("Use decay instead", replaceWith = ReplaceWith("decay"))
-    val room: Float get() = decay.coerceIn(0f, 1f)
-    @Deprecated("Use damping instead", replaceWith = ReplaceWith("damping"))
-    val damp: Float get() = damping.coerceIn(0f, 1f)
-    @Deprecated("Use mix instead", replaceWith = ReplaceWith("mix"))
-    val dryWet: Float get() = mix.coerceIn(0f, 1f)
-    @Deprecated("No longer used; preDelay replaces it", replaceWith = ReplaceWith("0f"))
-    val predelayMs: Float get() = 0f
-    @Deprecated("No longer used", replaceWith = ReplaceWith("1f"))
-    val width: Float get() = 1f
-    @Deprecated("No longer used", replaceWith = ReplaceWith("0.7f"))
-    val rvt: Float get() = decay.coerceIn(0f, 1f)
-    @Deprecated("No longer used", replaceWith = ReplaceWith("0f"))
-    val x: Float get() = 0f
-    @Deprecated("No longer used", replaceWith = ReplaceWith("1f"))
-    val y: Float get() = 1f
 }
 
 /**

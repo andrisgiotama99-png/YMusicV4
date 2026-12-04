@@ -33,7 +33,7 @@
 Just another YouTube client, try it out yourself.
 Missing something? [Open a new issue](https://github.com/ymusic-io/YMusicV4/issues/new).
 
-Built-in sound effects include an el-visio Dattorro reverb with a preset picker (Small Room … Large Arena, Off, Custom) plus normalized per-parameter knobs — see [`REVERB.md`](REVERB.md) for the feature tour, preset values, and credits.
+Built-in sound effects include an el-visio Dattorro reverb with a Reverb Level slider — decay and dry/wet balance controlled together — see [`REVERB.md`](REVERB.md) for the feature tour, preset values, and credits
 
 ## Download
 

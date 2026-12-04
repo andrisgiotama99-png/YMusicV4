@@ -388,11 +388,10 @@ class AppGraph(
                         player.setReverb(
                             ReverbConfig(
                                 enabled = active > 0.5f,
-                                // Edjing Mix reverb parameters: dry/wet (mix), rvt (decay), x (preDelay), y (damping)
                                 mix = (eq.getOrNull(13) ?: 0.5f).coerceIn(0f, 1f),
                                 decay = (eq.getOrNull(14) ?: 0.75f).coerceIn(0f, 1f),
-                                preDelay = (eq.getOrNull(15) ?: 0f).coerceIn(0f, 1f),
-                                damping = (eq.getOrNull(16) ?: 0f).coerceIn(0f, 1f),
+                                
+                                
                             ),
                         )
                     }
@@ -415,16 +414,8 @@ class AppGraph(
                         settings.putString(PlaybackVolumeKey, levels[0].toString())
                         settings.putString(PlaybackSpeedKey, levels[1].toString())
                         settings.putString(PlaybackPitchKey, levels[2].toString())
-                        // bass, virtualizer, 10 bands, preamp, then reverb (enabled, preset,
-                        // preDelay, preFilter, inputDiffusion1/2, decayDiffusion, decay, damping,
-                        // mix) — appended last so older saves still load.
-                        val reverb = listOf(
-                            if (rv.enabled) "1" else "0",
-                            rv.preset.ordinal.toString(),
                             rv.preDelay.toString(), rv.preFilter.toString(),
-                            rv.inputDiffusion1.toString(), rv.inputDiffusion2.toString(),
-                            rv.decayDiffusion.toString(), rv.decay.toString(),
-                            rv.damping.toString(), rv.mix.toString(),
+                            rv.decay.toString(), rv.mix.toString(),
                         ).joinToString(",")
                         settings.putString(PlaybackEqKey, "${eq.first},${eq.second},${eq.third.first.joinToString(",")},${eq.third.second},$reverb")
                     }
