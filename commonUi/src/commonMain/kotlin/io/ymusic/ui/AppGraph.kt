@@ -414,8 +414,7 @@ class AppGraph(
                         settings.putString(PlaybackVolumeKey, levels[0].toString())
                         settings.putString(PlaybackSpeedKey, levels[1].toString())
                         settings.putString(PlaybackPitchKey, levels[2].toString())
-                            rv.decay.toString(), rv.mix.toString(),
-                        ).joinToString(",")
+                        val reverb = listOf(rv.decay.toString(), rv.mix.toString()).joinToString(",")
                         settings.putString(PlaybackEqKey, "${eq.first},${eq.second},${eq.third.first.joinToString(",")},${eq.third.second},$reverb")
                     }
             }
