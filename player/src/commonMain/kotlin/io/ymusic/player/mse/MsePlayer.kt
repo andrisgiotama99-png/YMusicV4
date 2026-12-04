@@ -664,15 +664,15 @@ class MsePlayer internal constructor(
             videoSurface.setReverb(
                 floatArrayOf(
                     if (rv.enabled) 1f else 0f,
-                    rv.preDelay.coerceIn(0f, 1f),
-                    rv.preFilter.coerceIn(0f, 1f),
-                    rv.inputDiffusion1.coerceIn(0f, 1f),
-                    rv.inputDiffusion2.coerceIn(0f, 1f),
-                    rv.decayDiffusion.coerceIn(0f, 1f),
-                    rv.decay.coerceIn(0f, 1f),
-                    rv.damping.coerceIn(0f, 1f),
-                    rv.mix.coerceIn(0f, 1f),
-                    0f,
+                    0f, // preDelay — removed from ReverbConfig
+                    1f, // preFilter — removed from ReverbConfig
+                    0.75f, // inputDiffusion1 — removed from ReverbConfig
+                    0.625f, // inputDiffusion2 — removed from ReverbConfig
+                    0.70f, // decayDiffusion — removed from ReverbConfig
+                    rv.decay.coerceIn(0f, 1f), // decay — Reverb Level slider
+                    0.95f, // damping — removed from ReverbConfig
+                    rv.mix.coerceIn(0f, 1f), // mix — dry/wet
+                    0f, // reserved
                 ),
             )
         }
